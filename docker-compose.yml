@@ -1,0 +1,48 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: medisync
+      POSTGRES_PASSWORD: medisync_local_dev_password
+      POSTGRES_DB: medisync
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U medisync"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    build:
+      context: ./backend
+    environment:
+      ENVIRONMENT: production
+      DATABASE_URL: postgresql+psycopg2://medisync:medisync_local_dev_password@postgres:5432/medisync
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:-change-this-to-a-64-char-random-secret-in-production}
+      CORS_ORIGINS: http://localhost:5173,http://localhost:3000,http://localhost
+      MODEL_ARTIFACTS_DIR: /app/artifacts
+      RANDOM_SEED: 42
+    ports:
+      - "8000:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    volumes:
+      - model_artifacts:/app/artifacts
+
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        VITE_API_BASE_URL: ""
+    ports:
+      - "3000:80"
+    depends_on:
+      - backend
+
+volumes:
+  postgres_data:
+  model_artifacts:

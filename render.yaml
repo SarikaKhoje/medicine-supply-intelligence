@@ -1,0 +1,25 @@
+services:
+  - type: web
+    name: medisync-ai-backend
+    runtime: python
+    rootDir: backend
+    buildCommand: pip install -r requirements.txt
+    startCommand: alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    envVars:
+      - key: ENVIRONMENT
+        value: production
+      - key: JWT_SECRET_KEY
+        generateValue: true
+      - key: DATABASE_URL
+        fromDatabase:
+          name: medisync-ai-db
+          property: connectionString
+      - key: CORS_ORIGINS
+        value: https://medisync-ai.vercel.app
+      - key: RANDOM_SEED
+        value: "42"
+
+databases:
+  - name: medisync-ai-db
+    plan: free
