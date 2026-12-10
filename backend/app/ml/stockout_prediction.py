@@ -5,7 +5,7 @@ from typing import Any, Dict, List, Tuple
 import joblib
 import numpy as np
 import pandas as pd
-from sklearn.ensemble import GradientBoostingClassifier, RandomForestClassifier
+from sklearn.ensemble import HistGradientBoostingClassifier, RandomForestClassifier
 from sklearn.metrics import (
     accuracy_score,
     confusion_matrix,
@@ -15,7 +15,6 @@ from sklearn.metrics import (
     recall_score,
     roc_auc_score,
 )
-from sklearn.utils.class_weight import compute_sample_weight
 from sqlalchemy.orm import Session
 
 from app.models.domain import ConsumptionHistory, Facility, Medicine, Supplier
@@ -88,13 +87,15 @@ def build_stockout_training_dataframe(db: Session) -> pd.DataFrame:
     df["consumption_date"] = pd.to_datetime(df["consumption_date"])
     df = df.sort_values(["facility_id", "medicine_id", "consumption_date"]).reset_index(drop=True)
 
-    grp_keys = [df["facility_id"], df["medicine_id"]]
-    shifted_demand = df.groupby(["facility_id", "medicine_id"])["quantity_consumed"].shift(1)
-    df["current_stock"] = df.groupby(["facility_id", "medicine_id"])["stock_at_day_end"].shift(1)
+    grp = df.groupby(["facility_id", "medicine_id"], sort=False)
+    df["_shifted_demand"] = grp["quantity_consumed"].shift(1)
+    df["current_stock"] = grp["stock_at_day_end"].shift(1)
 
-    df["avg_daily_consumption_7d"] = shifted_demand.groupby(grp_keys).transform(lambda s: s.rolling(7, min_periods=7).mean())
-    df["avg_daily_consumption_30d"] = shifted_demand.groupby(grp_keys).transform(lambda s: s.rolling(30, min_periods=30).mean())
-    df["demand_std_14d"] = shifted_demand.groupby(grp_keys).transform(lambda s: s.rolling(14, min_periods=14).std().fillna(0.0))
+    r_grp = df.groupby(["facility_id", "medicine_id"], sort=False)["_shifted_demand"]
+    df["avg_daily_consumption_7d"] = r_grp.rolling(7, min_periods=7).mean().droplevel([0, 1]).sort_index()
+    df["avg_daily_consumption_30d"] = r_grp.rolling(30, min_periods=30).mean().droplevel([0, 1]).sort_index()
+    df["demand_std_14d"] = r_grp.rolling(14, min_periods=14).std().fillna(0.0).droplevel([0, 1]).sort_index()
+    df.drop(columns=["_shifted_demand"], inplace=True)
 
     df["demand_cv"] = df["demand_std_14d"] / np.maximum(df["avg_daily_consumption_30d"], 0.25)
     df["days_of_cover"] = df["current_stock"] / np.maximum(df["avg_daily_consumption_7d"], 0.25)
@@ -107,13 +108,16 @@ def build_stockout_training_dataframe(db: Session) -> pd.DataFrame:
     df["supplier_on_time_rate"] = df["supplier_on_time_rate"].astype(float)
 
     # Future 7-day stockout indicator (strictly future outcome label)
-    zero_or_short = ((df["had_stockout"]) | (df["stock_at_day_end"] <= 0)).astype(int)
+    zero_or_short = ((df["had_stockout"]) | (df["stock_at_day_end"] <= 0)).astype(np.float32)
     # Forward-looking 7-day window: max over [t, t+6]
+    rev_df = df[["facility_id", "medicine_id"]].iloc[::-1].copy()
+    rev_df["_z"] = zero_or_short.iloc[::-1]
     rev_max = (
-        zero_or_short.iloc[::-1]
-        .groupby([df["facility_id"].iloc[::-1], df["medicine_id"].iloc[::-1]])
-        .transform(lambda s: s.rolling(7, min_periods=7).max())
-        .iloc[::-1]
+        rev_df.groupby(["facility_id", "medicine_id"], sort=False)["_z"]
+        .rolling(7, min_periods=7)
+        .max()
+        .droplevel([0, 1])
+        .sort_index()
     )
     df["target_stockout_7d"] = rev_max
 
@@ -152,16 +156,17 @@ def train_stockout_models(
     val_df = df[(df["consumption_date"] > train_end) & (df["consumption_date"] <= val_end)]
     test_df = df[df["consumption_date"] > val_end]
 
-    X_train = train_df[STOCKOUT_FEATURE_NAMES].to_numpy(dtype=np.float64)
+    X_train = train_df[STOCKOUT_FEATURE_NAMES].to_numpy(dtype=np.float32)
     y_train = train_df["target_stockout_7d"].to_numpy(dtype=int)
-    X_val = val_df[STOCKOUT_FEATURE_NAMES].to_numpy(dtype=np.float64)
+    X_val = val_df[STOCKOUT_FEATURE_NAMES].to_numpy(dtype=np.float32)
     y_val = val_df["target_stockout_7d"].to_numpy(dtype=int)
-    X_test = test_df[STOCKOUT_FEATURE_NAMES].to_numpy(dtype=np.float64)
+    X_test = test_df[STOCKOUT_FEATURE_NAMES].to_numpy(dtype=np.float32)
     y_test = test_df["target_stockout_7d"].to_numpy(dtype=int)
 
     rf = RandomForestClassifier(
-        n_estimators=120,
-        max_depth=10,
+        n_estimators=40,
+        max_depth=9,
+        max_samples=0.35,
         min_samples_leaf=5,
         class_weight="balanced",
         n_jobs=1,
@@ -169,15 +174,14 @@ def train_stockout_models(
     )
     rf.fit(X_train, y_train)
 
-    sample_weights = compute_sample_weight(class_weight="balanced", y=y_train)
-    gb = GradientBoostingClassifier(
-        n_estimators=130,
-        max_depth=4,
+    gb = HistGradientBoostingClassifier(
+        max_iter=100,
+        max_depth=5,
         learning_rate=0.06,
-        subsample=0.85,
+        class_weight="balanced",
         random_state=seed,
     )
-    gb.fit(X_train, y_train, sample_weight=sample_weights)
+    gb.fit(X_train, y_train)
 
     def _eval_cls(model: Any, X: np.ndarray, y: np.ndarray, threshold: float = 0.5) -> Dict[str, Any]:
         probs = model.predict_proba(X)[:, 1]

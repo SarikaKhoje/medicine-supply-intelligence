@@ -224,8 +224,8 @@ def refresh_network_intelligence(db: Session, persist_records: bool = True) -> D
         db.query(RedistributionRecommendation).filter(RedistributionRecommendation.status == "proposed").delete(synchronize_session=False)
         db.flush()
 
-        for r in redist["recommendations"]:
-            rr = RedistributionRecommendation(
+        rr_objs = [
+            RedistributionRecommendation(
                 run_id=r["run_id"],
                 source_facility_id=r["source_facility_id"],
                 destination_facility_id=r["destination_facility_id"],
@@ -241,18 +241,24 @@ def refresh_network_intelligence(db: Session, persist_records: bool = True) -> D
                 counterfactual_json=r["counterfactual_json"],
                 status="proposed",
             )
-            db.add(rr)
+            for r in redist["recommendations"]
+        ]
+        if rr_objs:
+            db.add_all(rr_objs)
             db.flush()
-            db.add(
-                TransferProposal(
-                    recommendation_id=rr.id,
-                    source_facility_id=rr.source_facility_id,
-                    destination_facility_id=rr.destination_facility_id,
-                    medicine_id=rr.medicine_id,
-                    batch_id=rr.batch_id,
-                    quantity=rr.recommended_qty,
-                    status="pending_approval",
-                )
+            db.add_all(
+                [
+                    TransferProposal(
+                        recommendation_id=rr.id,
+                        source_facility_id=rr.source_facility_id,
+                        destination_facility_id=rr.destination_facility_id,
+                        medicine_id=rr.medicine_id,
+                        batch_id=rr.batch_id,
+                        quantity=rr.recommended_qty,
+                        status="pending_approval",
+                    )
+                    for rr in rr_objs
+                ]
             )
 
         db.query(ProcurementRecommendation).filter(ProcurementRecommendation.status == "recommended").delete(synchronize_session=False)

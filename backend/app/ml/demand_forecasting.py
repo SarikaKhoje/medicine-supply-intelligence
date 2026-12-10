@@ -7,7 +7,7 @@ from typing import Any, Dict, List, Tuple
 import joblib
 import numpy as np
 import pandas as pd
-from sklearn.ensemble import GradientBoostingRegressor, RandomForestRegressor
+from sklearn.ensemble import HistGradientBoostingRegressor, RandomForestRegressor
 from sklearn.linear_model import Ridge
 from sklearn.metrics import mean_absolute_error, root_mean_squared_error
 from sklearn.pipeline import Pipeline
@@ -104,21 +104,14 @@ def build_forecast_feature_dataframe(db: Session) -> pd.DataFrame:
     df["prev_30d_demand"] = grp["quantity_consumed"].shift(30)
 
     shifted_demand = grp["quantity_consumed"].shift(1)
-    df["rolling_mean_7d"] = shifted_demand.groupby([df["facility_id"], df["medicine_id"]]).transform(
-        lambda s: s.rolling(7, min_periods=7).mean()
-    )
-    df["rolling_mean_14d"] = shifted_demand.groupby([df["facility_id"], df["medicine_id"]]).transform(
-        lambda s: s.rolling(14, min_periods=14).mean()
-    )
-    df["rolling_mean_30d"] = shifted_demand.groupby([df["facility_id"], df["medicine_id"]]).transform(
-        lambda s: s.rolling(30, min_periods=30).mean()
-    )
-    df["rolling_std_7d"] = shifted_demand.groupby([df["facility_id"], df["medicine_id"]]).transform(
-        lambda s: s.rolling(7, min_periods=7).std().fillna(0.0)
-    )
-    df["rolling_std_30d"] = shifted_demand.groupby([df["facility_id"], df["medicine_id"]]).transform(
-        lambda s: s.rolling(30, min_periods=30).std().fillna(0.0)
-    )
+    df["_shifted_demand"] = shifted_demand
+    r_grp = df.groupby(["facility_id", "medicine_id"], sort=False)["_shifted_demand"]
+    df["rolling_mean_7d"] = r_grp.rolling(7, min_periods=7).mean().droplevel([0, 1]).sort_index()
+    df["rolling_mean_14d"] = r_grp.rolling(14, min_periods=14).mean().droplevel([0, 1]).sort_index()
+    df["rolling_mean_30d"] = r_grp.rolling(30, min_periods=30).mean().droplevel([0, 1]).sort_index()
+    df["rolling_std_7d"] = r_grp.rolling(7, min_periods=7).std().fillna(0.0).droplevel([0, 1]).sort_index()
+    df["rolling_std_30d"] = r_grp.rolling(30, min_periods=30).std().fillna(0.0).droplevel([0, 1]).sort_index()
+    df.drop(columns=["_shifted_demand"], inplace=True)
     df["inventory_availability"] = grp["stock_at_day_end"].shift(1)
 
     # Calendar / seasonal features
@@ -166,11 +159,11 @@ def train_demand_forecasting_models(
     val_df = df[(df["consumption_date"] > train_end) & (df["consumption_date"] <= val_end)]
     test_df = df[df["consumption_date"] > val_end]
 
-    X_train = train_df[FORECAST_FEATURE_NAMES].to_numpy(dtype=np.float64)
-    y_train = train_df["quantity_consumed"].to_numpy(dtype=np.float64)
-    X_val = val_df[FORECAST_FEATURE_NAMES].to_numpy(dtype=np.float64)
+    X_train = train_df[FORECAST_FEATURE_NAMES].to_numpy(dtype=np.float32)
+    y_train = train_df["quantity_consumed"].to_numpy(dtype=np.float32)
+    X_val = val_df[FORECAST_FEATURE_NAMES].to_numpy(dtype=np.float32)
     y_val = val_df["quantity_consumed"].to_numpy(dtype=np.float64)
-    X_test = test_df[FORECAST_FEATURE_NAMES].to_numpy(dtype=np.float64)
+    X_test = test_df[FORECAST_FEATURE_NAMES].to_numpy(dtype=np.float32)
     y_test = test_df["quantity_consumed"].to_numpy(dtype=np.float64)
 
     # 1. Baseline: 7-day rolling mean
@@ -183,23 +176,24 @@ def train_demand_forecasting_models(
     ridge_val_pred = np.clip(ridge.predict(X_val), 0, None)
     ridge_test_pred = np.clip(ridge.predict(X_test), 0, None)
 
-    # 3. Gradient Boosting Regressor
-    gbr = GradientBoostingRegressor(
-        n_estimators=160,
-        max_depth=4,
+    # 3. Histogram Gradient Boosting Regressor
+    gbr = HistGradientBoostingRegressor(
+        max_iter=120,
+        max_depth=5,
         learning_rate=0.06,
-        subsample=0.85,
+        l2_regularization=0.1,
         random_state=seed,
     )
     gbr.fit(X_train, y_train)
     gbr_val_pred = np.clip(gbr.predict(X_val), 0, None)
     gbr_test_pred = np.clip(gbr.predict(X_test), 0, None)
 
-    # 4. Random Forest Regressor (n_jobs=1 to stay safely within 512MB free-tier containers)
+    # 4. Random Forest Regressor (n_jobs=1 & subsampled to stay safely within 512MB free-tier containers)
     rfr = RandomForestRegressor(
-        n_estimators=100,
-        max_depth=12,
-        min_samples_leaf=4,
+        n_estimators=35,
+        max_depth=10,
+        max_samples=0.35,
+        min_samples_leaf=5,
         n_jobs=1,
         random_state=seed,
     )
@@ -207,12 +201,12 @@ def train_demand_forecasting_models(
     rfr_val_pred = np.clip(rfr.predict(X_val), 0, None)
     rfr_test_pred = np.clip(rfr.predict(X_test), 0, None)
 
-    # Quantile Gradient Boosting for 80% uncertainty bounds (10th / 90th percentile)
-    gbr_q10 = GradientBoostingRegressor(
-        loss="quantile", alpha=0.10, n_estimators=110, max_depth=3, learning_rate=0.06, random_state=seed
+    # Quantile HistGradientBoosting for 80% uncertainty bounds (10th / 90th percentile)
+    gbr_q10 = HistGradientBoostingRegressor(
+        loss="quantile", quantile=0.10, max_iter=80, max_depth=4, learning_rate=0.06, random_state=seed
     )
-    gbr_q90 = GradientBoostingRegressor(
-        loss="quantile", alpha=0.90, n_estimators=110, max_depth=3, learning_rate=0.06, random_state=seed
+    gbr_q90 = HistGradientBoostingRegressor(
+        loss="quantile", quantile=0.90, max_iter=80, max_depth=4, learning_rate=0.06, random_state=seed
     )
     gbr_q10.fit(X_train, y_train)
     gbr_q90.fit(X_train, y_train)
