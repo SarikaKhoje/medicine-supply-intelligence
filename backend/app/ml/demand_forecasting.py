@@ -50,7 +50,6 @@ CATEGORY_MAP = {
 
 
 def compute_wape(y_true: np.ndarray, y_pred: np.ndarray) -> float:
-    """Compute Weighted Absolute Percentage Error (WAPE) safely handling zero totals."""
     denom = float(np.sum(np.abs(y_true)))
     if denom <= 1e-9:
         return 0.0
@@ -147,7 +146,6 @@ def train_demand_forecasting_models(
     artifacts_dir: Path,
     seed: int = 42,
 ) -> ForecastTrainingResult:
-    """Train chronological baseline, Ridge, HistGradientBoosting, RandomForest, and quantile models."""
     df = build_forecast_feature_dataframe(db)
     if df.empty:
         raise ValueError("No consumption history available for demand model training.")

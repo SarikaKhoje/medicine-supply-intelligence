@@ -3,7 +3,6 @@ import sys
 
 
 def setup_logging(level: int = logging.INFO) -> logging.Logger:
-    """Configure structured stdout logger for the MediSync AI backend."""
     logger = logging.getLogger("medisync")
     if logger.handlers:
         return logger

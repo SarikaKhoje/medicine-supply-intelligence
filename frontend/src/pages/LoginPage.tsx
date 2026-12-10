@@ -4,7 +4,7 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { ShieldCheck, Activity, ArrowLeftRight, BrainCircuit, Lock } from "lucide-react";
-import { api, extractApiError } from "../api/client";
+import { api } from "../api/client";
 import { useAuth } from "../context/AuthContext";
 
 const loginSchema = z.object({
@@ -63,8 +63,12 @@ export const LoginPage: React.FC = () => {
     try {
       await login(values.email, values.password);
       navigate("/");
-    } catch (err: unknown) {
-      setErrorMsg(extractApiError(err, "Authentication failed. Verify credentials."));
+    } catch (err: any) {
+      if (!err.response) {
+        setErrorMsg("Unable to reach the backend API (CORS origin mismatch or server waking up). Please retry in a few seconds.");
+      } else {
+        setErrorMsg(err.response?.data?.detail || "Authentication failed. Verify credentials.");
+      }
     }
   };
 
@@ -73,8 +77,12 @@ export const LoginPage: React.FC = () => {
     try {
       await registerUser(values);
       navigate("/");
-    } catch (err: unknown) {
-      setErrorMsg(extractApiError(err, "Registration failed. Check details and retry."));
+    } catch (err: any) {
+      if (!err.response) {
+        setErrorMsg("Unable to reach the backend API (CORS origin mismatch or server waking up). Please retry in a few seconds.");
+      } else {
+        setErrorMsg(err.response?.data?.detail || "Registration failed. Check details and retry.");
+      }
     }
   };
 

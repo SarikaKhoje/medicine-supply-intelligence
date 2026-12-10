@@ -12,29 +12,20 @@ import {
 } from "recharts";
 import { api } from "../api/client";
 import { useAuth } from "../context/AuthContext";
-import {
-  FacilitySummary,
-  ForecastChartRow,
-  ForecastDailyPoint,
-  ForecastPairSummary,
-  HistoricalDemandPoint,
-  MedicineItem,
-  ModelVersionMetric,
-  StockoutPrediction,
-} from "../types";
+import { StockoutPrediction } from "../types";
 import { RiskBadge } from "../components/RiskBadge";
 import { ShapModal } from "../components/ShapModal";
 
 export const PredictionsPage: React.FC = () => {
   const { user } = useAuth();
-  const [models, setModels] = useState<ModelVersionMetric[]>([]);
+  const [models, setModels] = useState<any[]>([]);
   const [predictions, setPredictions] = useState<StockoutPrediction[]>([]);
-  const [facilities, setFacilities] = useState<FacilitySummary[]>([]);
-  const [medicines, setMedicines] = useState<MedicineItem[]>([]);
+  const [facilities, setFacilities] = useState<any[]>([]);
+  const [medicines, setMedicines] = useState<any[]>([]);
   const [selectedFac, setSelectedFac] = useState<number>(1);
   const [selectedMed, setSelectedMed] = useState<number>(1);
-  const [seriesChart, setSeriesChart] = useState<ForecastChartRow[]>([]);
-  const [forecastSummary, setForecastSummary] = useState<ForecastPairSummary | null>(null);
+  const [seriesChart, setSeriesChart] = useState<any[]>([]);
+  const [forecastSummary, setForecastSummary] = useState<any | null>(null);
   const [selectedShap, setSelectedShap] = useState<StockoutPrediction | null>(null);
   const [training, setTraining] = useState(false);
 
@@ -58,16 +49,16 @@ export const PredictionsPage: React.FC = () => {
     const res = await api.get("/api/ai/demand-forecast", {
       params: { facility_id: fid, medicine_id: mid, include_series: true },
     });
-    const hist = (res.data.historical_30d || []).map((h: HistoricalDemandPoint) => ({
+    const hist = (res.data.historical_30d || []).map((h: any) => ({
       date: h.date.slice(5),
       actual: h.actual_consumed,
       predicted: null,
       lower: null,
       upper: null,
     }));
-    const fcItem = res.data.forecasts?.[0] as ForecastPairSummary | undefined;
+    const fcItem = res.data.forecasts?.[0];
     setForecastSummary(fcItem || null);
-    const future = (fcItem?.daily_forecast || []).map((d: ForecastDailyPoint) => ({
+    const future = (fcItem?.daily_forecast || []).map((d: any) => ({
       date: d.date.slice(5),
       actual: null,
       predicted: d.predicted,
@@ -135,7 +126,7 @@ export const PredictionsPage: React.FC = () => {
                 </p>
               </div>
               <span className="text-xs font-semibold px-2.5 py-1 rounded bg-slate-100">
-                Test WAPE: {((demandModel.metrics.test_wape ?? 0) * 100).toFixed(2)}%
+                Test WAPE: {(demandModel.metrics.test_wape * 100).toFixed(2)}%
               </span>
             </div>
             <div className="grid grid-cols-3 gap-3 text-xs mb-3">
@@ -158,7 +149,7 @@ export const PredictionsPage: React.FC = () => {
           </div>
         )}
 
-        {stockoutModel && stockoutModel.metrics.test_metrics && (
+        {stockoutModel && (
           <div className="card-panel p-5">
             <div className="flex items-center justify-between mb-3">
               <div>
@@ -196,7 +187,7 @@ export const PredictionsPage: React.FC = () => {
               </div>
             </div>
             <div className="text-[11px] text-slate-500">
-              Confusion Matrix (TN, FP / FN, TP): {JSON.stringify(stockoutModel.metrics.test_metrics.confusion_matrix)} • Positive class rate: {((stockoutModel.metrics.class_imbalance?.positive_stockout_rate ?? 0) * 100).toFixed(2)}%
+              Confusion Matrix (TN, FP / FN, TP): {JSON.stringify(stockoutModel.metrics.test_metrics.confusion_matrix)} • Positive class rate: {(stockoutModel.metrics.class_imbalance.positive_stockout_rate * 100).toFixed(2)}%
             </div>
           </div>
         )}

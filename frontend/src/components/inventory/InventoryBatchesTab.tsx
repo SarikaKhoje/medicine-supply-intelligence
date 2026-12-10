@@ -1,10 +1,9 @@
 import React from "react";
 import { Search } from "lucide-react";
-import { InventoryBatchItem } from "../../types";
 import { RiskBadge } from "../RiskBadge";
 
 interface Props {
-  items: InventoryBatchItem[];
+  items: any[];
   search: string;
   setSearch: (v: string) => void;
   category: string;

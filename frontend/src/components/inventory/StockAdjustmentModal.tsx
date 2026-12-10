@@ -1,7 +1,6 @@
 import React, { useRef } from "react";
 import { X } from "lucide-react";
 import { useAccessibleModal } from "../../hooks/useAccessibleModal";
-import { FacilitySummary, MedicineItem } from "../../types";
 
 interface AdjustFormState {
   facility_id: number;
@@ -19,8 +18,8 @@ interface Props {
   onSubmit: (e: React.FormEvent) => void;
   form: AdjustFormState;
   setForm: React.Dispatch<React.SetStateAction<AdjustFormState>>;
-  facilities: Pick<FacilitySummary, "id" | "name">[];
-  medicines: Pick<MedicineItem, "id" | "name" | "sku">[];
+  facilities: any[];
+  medicines: any[];
 }
 
 export const StockAdjustmentModal: React.FC<Props> = ({

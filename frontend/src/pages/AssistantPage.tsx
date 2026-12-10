@@ -1,7 +1,6 @@
 import React, { useState } from "react";
 import { Bot, Send } from "lucide-react";
-import { api, extractApiError } from "../api/client";
-import { AssistantRecord } from "../types";
+import { api } from "../api/client";
 
 const SAMPLE_QUESTIONS = [
   "Which medicines may run out in the next 7 days?",
@@ -17,7 +16,7 @@ interface ChatTurn {
   text: string;
   intent?: string;
   source?: string;
-  records?: AssistantRecord[];
+  records?: any[];
 }
 
 export const AssistantPage: React.FC = () => {
@@ -48,10 +47,10 @@ export const AssistantPage: React.FC = () => {
           records: res.data.supporting_records,
         },
       ]);
-    } catch (err: unknown) {
+    } catch (err: any) {
       setTurns((prev) => [
         ...prev,
-        { role: "assistant", text: extractApiError(err, "Unable to process grounded query.") },
+        { role: "assistant", text: err.response?.data?.detail || "Unable to process grounded query." },
       ]);
     } finally {
       setLoading(false);

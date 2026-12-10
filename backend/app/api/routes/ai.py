@@ -20,7 +20,6 @@ def trigger_training(
     current_user: User = Depends(require_permission("train_models")),
     db: Session = Depends(get_db),
 ):
-    """Retrain demand forecasting and stockout classification pipelines and persist model versions."""
     result = train_and_register_all_models(db)
     log_audit_event(
         db,
@@ -39,7 +38,6 @@ def get_model_metrics(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    """Return active model version metadata and validation/test evaluation metrics."""
     versions = (
         db.query(ModelVersion)
         .filter(ModelVersion.is_active == True)
@@ -74,7 +72,6 @@ def get_demand_forecast(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    """Return 7/15/30-day ML demand forecasts with 80% prediction intervals."""
     scoped_facility_id = resolve_facility_scope(facility_id, current_user)
     live = compute_live_predictions(
         db,
@@ -114,7 +111,6 @@ def get_stockout_predictions(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    """Return live facility-medicine stockout probabilities, risk tiers, and SHAP summaries."""
     scoped_facility_id = resolve_facility_scope(facility_id, current_user)
     live = compute_live_predictions(db, facility_id=scoped_facility_id, medicine_id=medicine_id)
     preds = live["stockout_predictions"]
@@ -134,7 +130,6 @@ def get_expiry_risks(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    """Return FEFO batch-level expiry windows and projected wastage estimates."""
     scoped_facility_id = resolve_facility_scope(facility_id, current_user)
     return analyze_expiry_risks(db, facility_id=scoped_facility_id)
 
@@ -147,7 +142,6 @@ def get_shap_explanations(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    """Return top SHAP TreeExplainer feature attributions for stockout predictions."""
     scoped_facility_id = resolve_facility_scope(facility_id, current_user)
     live = compute_live_predictions(db, facility_id=scoped_facility_id, medicine_id=medicine_id)
     items = live["stockout_predictions"][:limit]
@@ -175,7 +169,6 @@ def get_prediction_history(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    """Return historical persisted demand forecast and stockout risk prediction records."""
     scoped_facility_id = resolve_facility_scope(facility_id, current_user)
     q = (
         db.query(PredictionRecord, Facility, Medicine, ModelVersion)
