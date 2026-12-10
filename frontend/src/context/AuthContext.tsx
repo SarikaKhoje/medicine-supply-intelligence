@@ -6,6 +6,7 @@ interface AuthContextValue {
   user: UserProfile | null;
   loading: boolean;
   login: (email: string, password: string) => Promise<void>;
+  registerUser: (payload: { full_name: string; email: string; password: string; facility_id: number }) => Promise<void>;
   logout: () => Promise<void>;
 }
 
@@ -47,6 +48,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setUser(userData);
   };
 
+  const registerUser = async (payload: { full_name: string; email: string; password: string; facility_id: number }) => {
+    const res = await api.post("/api/auth/register", payload);
+    const { access_token, user: userData } = res.data;
+    setInMemoryAuthToken(access_token);
+    sessionStorage.setItem("medisync_user", JSON.stringify(userData));
+    setUser(userData);
+  };
+
   const logout = async () => {
     try {
       await api.post("/api/auth/logout");
@@ -59,7 +68,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   return (
-    <AuthContext.Provider value={{ user, loading, login, logout }}>
+    <AuthContext.Provider value={{ user, loading, login, registerUser, logout }}>
       {children}
     </AuthContext.Provider>
   );

@@ -132,3 +132,68 @@ def test_cookie_only_authentication_works(client):
     me_res = client.get("/api/auth/me", headers={"Cookie": f"medisync_access_token={cookie_val}"})
     assert me_res.status_code == 200
     assert me_res.json()["facility_id"] == 1
+
+
+def test_public_registration_and_admin_user_management(client):
+    import uuid
+
+    opts = client.get("/api/auth/registration-options")
+    assert opts.status_code == 200
+    assert len(opts.json()["facilities"]) >= 6
+
+    unique_email = f"staff.{uuid.uuid4().hex[:8]}@medisync.ai"
+    reg = client.post(
+        "/api/auth/register",
+        json={
+            "full_name": "Dr. Test Clinician",
+            "email": unique_email,
+            "password": "StrongPass99",
+            "facility_id": 1,
+        },
+    )
+    assert reg.status_code == 201, reg.text
+    reg_data = reg.json()
+    # Must assign least-privilege Authorized Staff role regardless of request
+    assert reg_data["user"]["role"] == "Authorized Staff"
+    assert reg_data["user"]["facility_id"] == 1
+
+    # Duplicate email rejected
+    dup_reg = client.post(
+        "/api/auth/register",
+        json={
+            "full_name": "Duplicate",
+            "email": unique_email,
+            "password": "StrongPass99",
+            "facility_id": 1,
+        },
+    )
+    assert dup_reg.status_code == 409
+
+    # New user cannot access /api/users (403)
+    staff_headers = {"Authorization": f"Bearer {reg_data['access_token']}"}
+    assert client.get("/api/users", headers=staff_headers).status_code == 403
+
+    # System Admin can list, create, and deactivate users
+    admin_token = login_token(client, "admin@medisync.ai", "Admin@1234")
+    admin_headers = {"Authorization": f"Bearer {admin_token}"}
+    u_list = client.get("/api/users", headers=admin_headers)
+    assert u_list.status_code == 200
+    assert any(u["email"] == unique_email for u in u_list.json()["users"])
+
+    created_email = f"mgr.{uuid.uuid4().hex[:8]}@medisync.ai"
+    u_create = client.post(
+        "/api/users",
+        headers=admin_headers,
+        json={
+            "full_name": "Inventory Lead",
+            "email": created_email,
+            "password": "StrongPass99",
+            "role_name": "Inventory Manager",
+            "facility_id": 2,
+        },
+    )
+    assert u_create.status_code == 201
+    uid = u_create.json()["id"]
+    u_patch = client.patch(f"/api/users/{uid}", headers=admin_headers, json={"is_active": False})
+    assert u_patch.status_code == 200
+    assert u_patch.json()["is_active"] is False

@@ -16,6 +16,7 @@ from app.api.routes import (
     redistribution,
     reports,
     simulations,
+    users,
 )
 from app.core.config import get_settings
 from app.core.logging_config import logger
@@ -120,3 +121,4 @@ app.include_router(redistribution.router)
 app.include_router(procurement.router)
 app.include_router(simulations.router)
 app.include_router(reports.router)
+app.include_router(users.router)

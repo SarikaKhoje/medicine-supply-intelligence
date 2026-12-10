@@ -14,6 +14,7 @@ const ProcurementPage = lazy(() => import("./pages/ProcurementPage").then((m) =>
 const SimulatorPage = lazy(() => import("./pages/SimulatorPage").then((m) => ({ default: m.SimulatorPage })));
 const AssistantPage = lazy(() => import("./pages/AssistantPage").then((m) => ({ default: m.AssistantPage })));
 const ReportsPage = lazy(() => import("./pages/ReportsPage").then((m) => ({ default: m.ReportsPage })));
+const UsersPage = lazy(() => import("./pages/UsersPage").then((m) => ({ default: m.UsersPage })));
 
 const PageLoader: React.FC = () => (
   <div role="status" aria-live="polite" className="p-8 text-sm text-slate-600">
@@ -56,6 +57,7 @@ export const AppRoutes: React.FC = () => (
         <Route path="simulator" element={<SimulatorPage />} />
         <Route path="assistant" element={<AssistantPage />} />
         <Route path="reports" element={<ReportsPage />} />
+        <Route path="users" element={<UsersPage />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>

@@ -9,6 +9,37 @@ class LoginRequest(BaseModel):
     password: str = Field(min_length=6, max_length=128)
 
 
+class RegisterRequest(BaseModel):
+    full_name: str = Field(min_length=2, max_length=160)
+    email: EmailStr
+    password: str = Field(min_length=8, max_length=128)
+    facility_id: int = Field(gt=0)
+
+    @field_validator("password")
+    @classmethod
+    def check_password_strength(cls, v: str) -> str:
+        if not any(c.isupper() for c in v) or not any(c.islower() for c in v) or not any(c.isdigit() for c in v):
+            raise ValueError("Password must include uppercase, lowercase, and a digit.")
+        return v
+
+
+class AdminUserCreate(BaseModel):
+    full_name: str = Field(min_length=2, max_length=160)
+    email: EmailStr
+    password: str = Field(min_length=8, max_length=128)
+    role_name: str = Field(pattern="^(System Administrator|Hospital Administrator|Inventory Manager|Authorized Staff)$")
+    facility_id: Optional[int] = Field(default=None, gt=0)
+
+
+class AdminUserUpdate(BaseModel):
+    is_active: Optional[bool] = None
+    role_name: Optional[str] = Field(
+        default=None,
+        pattern="^(System Administrator|Hospital Administrator|Inventory Manager|Authorized Staff)$",
+    )
+    facility_id: Optional[int] = Field(default=None, gt=0)
+
+
 class UserProfile(BaseModel):
     id: int
     email: EmailStr

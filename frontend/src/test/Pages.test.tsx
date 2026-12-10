@@ -11,6 +11,8 @@ import { PredictionsPage } from "../pages/PredictionsPage";
 import { ProcurementPage } from "../pages/ProcurementPage";
 import { AssistantPage } from "../pages/AssistantPage";
 import { ReportsPage } from "../pages/ReportsPage";
+import { UsersPage } from "../pages/UsersPage";
+import { LoginPage } from "../pages/LoginPage";
 import { api } from "../api/client";
 
 describe("All Remaining Pages & Accessibility Controls", () => {
@@ -200,5 +202,37 @@ describe("All Remaining Pages & Accessibility Controls", () => {
     expect(screen.getByRole("dialog")).toHaveAttribute("aria-modal", "true");
     fireEvent.keyDown(window, { key: "Escape" });
     expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("renders LoginPage Create Account tab and UsersPage management table", async () => {
+    const spy = vi.spyOn(api, "get").mockImplementation((url: string) => {
+      if (url === "/api/auth/registration-options") {
+        return Promise.resolve({ data: { facilities: [{ id: 1, code: "FAC-MUM-01", name: "Metro Apex", city: "Mumbai" }] } } as any);
+      }
+      if (url === "/api/users") {
+        return Promise.resolve({
+          data: {
+            users: [
+              { id: 1, full_name: "Dr. Aarav Mehta", email: "admin@medisync.ai", role: "System Administrator", facility_name: null, is_active: true },
+            ],
+          },
+        } as any);
+      }
+      return Promise.resolve({ data: { facilities: [{ id: 1, name: "Metro Apex" }] } } as any);
+    });
+
+    render(
+      <AuthProvider>
+        <MemoryRouter>
+          <LoginPage />
+          <UsersPage />
+        </MemoryRouter>
+      </AuthProvider>
+    );
+
+    await waitFor(() => expect(screen.getByText("Dr. Aarav Mehta")).toBeInTheDocument());
+    fireEvent.click(screen.getByRole("tab", { name: "Create Account" }));
+    expect(screen.getByRole("button", { name: /Create Staff Account/i })).toBeInTheDocument();
+    spy.mockRestore();
   });
 });

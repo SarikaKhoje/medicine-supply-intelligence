@@ -10,8 +10,8 @@ from app.core.config import get_settings
 from app.core.rate_limit import get_client_ip, rate_limiter
 from app.core.security import create_access_token, decode_access_token, hash_password, token_revocation_store, verify_password
 from app.db.session import get_db
-from app.models.domain import RevokedToken, User
-from app.schemas.schemas import LoginRequest, TokenResponse, UserProfile
+from app.models.domain import Facility, RevokedToken, Role, User
+from app.schemas.schemas import LoginRequest, RegisterRequest, TokenResponse, UserProfile
 from app.services.audit import log_audit_event
 
 router = APIRouter(prefix="/api/auth", tags=["Authentication"])
@@ -73,6 +73,93 @@ def login(payload: LoginRequest, request: Request, response: Response, db: Sessi
         user=user,
         facility_id=user.facility_id,
         ip_address=ip,
+    )
+    is_prod = settings.ENVIRONMENT.lower() == "production"
+    response.set_cookie(
+        key="medisync_access_token",
+        value=token,
+        httponly=True,
+        samesite="none" if is_prod else "lax",
+        secure=is_prod,
+        max_age=settings.ACCESS_TOKEN_EXPIRE_MINUTES * 60,
+        path="/",
+    )
+    return TokenResponse(
+        access_token=token,
+        expires_in_minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES,
+        user=_to_user_profile(user),
+    )
+
+
+@router.get("/registration-options")
+def get_registration_options(db: Session = Depends(get_db)):
+    """Public list of active hospital facilities for account registration selection."""
+    facilities = (
+        db.query(Facility.id, Facility.code, Facility.name, Facility.city)
+        .filter(Facility.is_active == True)
+        .order_by(Facility.id.asc())
+        .all()
+    )
+    return {
+        "facilities": [
+            {"id": fid, "code": code, "name": name, "city": city}
+            for fid, code, name, city in facilities
+        ]
+    }
+
+
+@router.post("/register", response_model=TokenResponse, status_code=status.HTTP_201_CREATED)
+def register(payload: RegisterRequest, request: Request, response: Response, db: Session = Depends(get_db)):
+    """Register a new facility staff account into the database (strictly scoped, least-privilege default role)."""
+    settings = get_settings()
+    ip = get_client_ip(request)
+    rate_limiter.check(f"auth:{ip}", limit=settings.AUTH_RATE_LIMIT_PER_MINUTE, window_seconds=60)
+
+    normalized_email = payload.email.lower().strip()
+    if db.query(User.id).filter(User.email == normalized_email).first():
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="An account with this email already exists.")
+
+    fac = db.query(Facility).filter(Facility.id == payload.facility_id, Facility.is_active == True).first()
+    if not fac:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Selected facility not found.")
+
+    staff_role = db.query(Role).filter(Role.name == "Authorized Staff").first()
+    if not staff_role:
+        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="Default staff role not initialized.")
+
+    user = User(
+        email=normalized_email,
+        full_name=payload.full_name.strip(),
+        hashed_password=hash_password(payload.password),
+        role_id=staff_role.id,
+        facility_id=fac.id,
+        is_active=True,
+        last_login_at=datetime.now(timezone.utc),
+    )
+    db.add(user)
+    db.commit()
+    db.refresh(user)
+
+    user = (
+        db.query(User)
+        .options(joinedload(User.role), joinedload(User.facility))
+        .filter(User.id == user.id)
+        .first()
+    )
+    token = create_access_token(
+        subject=user.email,
+        role=user.role.name if user.role else "Authorized Staff",
+        facility_id=user.facility_id,
+    )
+    log_audit_event(
+        db,
+        action="AUTH_USER_REGISTERED",
+        resource_type="user",
+        resource_id=str(user.id),
+        user=user,
+        facility_id=user.facility_id,
+        ip_address=ip,
+        details={"role": "Authorized Staff", "facility_id": fac.id},
     )
     is_prod = settings.ENVIRONMENT.lower() == "production"
     response.set_cookie(

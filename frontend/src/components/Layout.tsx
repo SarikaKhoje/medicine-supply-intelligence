@@ -14,6 +14,7 @@ import {
   Package,
   ShieldCheck,
   ShoppingCart,
+  Users,
   X,
 } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
@@ -79,7 +80,10 @@ export const Layout: React.FC = () => {
         </div>
 
         <nav aria-label="Primary Navigation" className="flex-1 px-3 py-4 space-y-1 overflow-y-auto">
-          {NAV_ITEMS.map(({ to, label, icon: Icon }) => (
+          {[
+            ...NAV_ITEMS,
+            ...(user?.permissions?.cross_facility ? [{ to: "/users", label: "User Management", icon: Users }] : []),
+          ].map(({ to, label, icon: Icon }) => (
             <NavLink
               key={to}
               to={to}
