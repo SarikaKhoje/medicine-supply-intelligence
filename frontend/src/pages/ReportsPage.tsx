@@ -78,6 +78,7 @@ export const ReportsPage: React.FC = () => {
           </div>
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
+              <caption className="sr-only">Security and operational audit log events</caption>
               <thead>
                 <tr className="border-b border-slate-200 text-slate-600">
                   <th scope="col" className="py-2">Timestamp</th>

@@ -56,6 +56,7 @@ export const ExpiryPage: React.FC = () => {
         </div>
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
+            <caption className="sr-only">FEFO batch expiry monitoring and expected wastage values</caption>
             <thead>
               <tr className="border-b border-slate-200 text-slate-500">
                 <th scope="col" className="py-2 pr-2">Facility</th>

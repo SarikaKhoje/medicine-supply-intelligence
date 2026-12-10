@@ -63,9 +63,11 @@ export const ProcurementPage: React.FC = () => {
 
       <div role="tablist" aria-label="Procurement sections" className="flex gap-2 border-b border-slate-200">
         <button
+          id="tab-recs"
           type="button"
           role="tab"
           aria-selected={tab === "recs"}
+          aria-controls="panel-recs"
           onClick={() => setTab("recs")}
           className={`px-4 py-2 text-xs font-semibold border-b-2 ${
             tab === "recs" ? "border-teal-600 text-teal-800" : "border-transparent text-slate-600"
@@ -74,9 +76,11 @@ export const ProcurementPage: React.FC = () => {
           AI Purchase Recommendations ({recs.length})
         </button>
         <button
+          id="tab-pos"
           type="button"
           role="tab"
           aria-selected={tab === "pos"}
+          aria-controls="panel-pos"
           onClick={() => setTab("pos")}
           className={`px-4 py-2 text-xs font-semibold border-b-2 ${
             tab === "pos" ? "border-teal-600 text-teal-800" : "border-transparent text-slate-600"
@@ -87,8 +91,9 @@ export const ProcurementPage: React.FC = () => {
       </div>
 
       {tab === "recs" && (
-        <div className="card-panel p-5 overflow-x-auto">
+        <div id="panel-recs" role="tabpanel" aria-labelledby="tab-recs" className="card-panel p-5 overflow-x-auto">
           <table className="w-full text-left text-xs">
+            <caption className="sr-only">AI-generated net replenishment procurement recommendations</caption>
             <thead>
               <tr className="border-b border-slate-200 text-slate-600">
                 <th scope="col" className="py-2 pr-2">Facility</th>
@@ -146,8 +151,9 @@ export const ProcurementPage: React.FC = () => {
       )}
 
       {tab === "pos" && (
-        <div className="card-panel p-5 overflow-x-auto">
+        <div id="panel-pos" role="tabpanel" aria-labelledby="tab-pos" className="card-panel p-5 overflow-x-auto">
           <table className="w-full text-left text-xs">
+            <caption className="sr-only">Issued purchase orders and expected delivery dates</caption>
             <thead>
               <tr className="border-b border-slate-200 text-slate-600">
                 <th scope="col" className="py-2">PO Number</th>

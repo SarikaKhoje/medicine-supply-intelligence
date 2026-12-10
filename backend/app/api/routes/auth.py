@@ -1,6 +1,7 @@
 from datetime import datetime, timezone
+from typing import Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from fastapi.security import HTTPAuthorizationCredentials
 from sqlalchemy.orm import Session, joinedload
 
@@ -9,7 +10,7 @@ from app.core.config import get_settings
 from app.core.rate_limit import get_client_ip, rate_limiter
 from app.core.security import create_access_token, decode_access_token, token_revocation_store, verify_password
 from app.db.session import get_db
-from app.models.domain import User
+from app.models.domain import RevokedToken, User
 from app.schemas.schemas import LoginRequest, TokenResponse, UserProfile
 from app.services.audit import log_audit_event
 
@@ -30,7 +31,7 @@ def _to_user_profile(user: User) -> UserProfile:
 
 
 @router.post("/login", response_model=TokenResponse)
-def login(payload: LoginRequest, request: Request, db: Session = Depends(get_db)):
+def login(payload: LoginRequest, request: Request, response: Response, db: Session = Depends(get_db)):
     settings = get_settings()
     ip = get_client_ip(request)
     rate_limiter.check(f"auth:{ip}", limit=settings.AUTH_RATE_LIMIT_PER_MINUTE, window_seconds=60)
@@ -71,6 +72,16 @@ def login(payload: LoginRequest, request: Request, db: Session = Depends(get_db)
         facility_id=user.facility_id,
         ip_address=ip,
     )
+    is_prod = settings.ENVIRONMENT.lower() == "production"
+    response.set_cookie(
+        key="medisync_access_token",
+        value=token,
+        httponly=True,
+        samesite="none" if is_prod else "lax",
+        secure=is_prod,
+        max_age=settings.ACCESS_TOKEN_EXPIRE_MINUTES * 60,
+        path="/",
+    )
     return TokenResponse(
         access_token=token,
         expires_in_minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES,
@@ -86,16 +97,24 @@ def get_me(current_user: User = Depends(get_current_user)):
 @router.post("/logout")
 def logout(
     request: Request,
-    credentials: HTTPAuthorizationCredentials = Depends(bearer_scheme),
+    response: Response,
+    credentials: Optional[HTTPAuthorizationCredentials] = Depends(bearer_scheme),
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    if credentials and credentials.credentials:
+    raw_token = credentials.credentials if credentials and credentials.credentials else request.cookies.get("medisync_access_token")
+    if raw_token:
         try:
-            payload = decode_access_token(credentials.credentials)
-            token_revocation_store.revoke(str(payload.get("jti", "")), int(payload.get("exp", 0)))
+            payload = decode_access_token(raw_token)
+            jti = str(payload.get("jti", ""))
+            exp_ts = int(payload.get("exp", 0))
+            token_revocation_store.revoke(jti, exp_ts)
+            if jti and not db.query(RevokedToken.id).filter(RevokedToken.jti == jti).first():
+                db.add(RevokedToken(jti=jti, expires_at=exp_ts))
+                db.commit()
         except Exception:
             pass
+    response.delete_cookie(key="medisync_access_token", path="/")
     log_audit_event(
         db,
         action="AUTH_LOGOUT",

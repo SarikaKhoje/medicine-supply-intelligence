@@ -1,7 +1,8 @@
-import React, { useEffect, useRef } from "react";
+import React, { useRef } from "react";
 import { X, BrainCircuit } from "lucide-react";
 import { StockoutPrediction } from "../types";
 import { RiskBadge } from "./RiskBadge";
+import { useAccessibleModal } from "../hooks/useAccessibleModal";
 
 interface Props {
   prediction: StockoutPrediction | null;
@@ -9,17 +10,10 @@ interface Props {
 }
 
 export const ShapModal: React.FC<Props> = ({ prediction, onClose }) => {
+  const dialogRef = useRef<HTMLDivElement>(null);
   const closeBtnRef = useRef<HTMLButtonElement>(null);
 
-  useEffect(() => {
-    if (!prediction) return;
-    closeBtnRef.current?.focus();
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [prediction, onClose]);
+  useAccessibleModal(!!prediction, onClose, dialogRef, closeBtnRef);
 
   if (!prediction) return null;
   const shap = prediction.shap_explanation;
@@ -35,7 +29,7 @@ export const ShapModal: React.FC<Props> = ({ prediction, onClose }) => {
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="bg-white rounded-2xl border border-slate-200 shadow-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto">
+      <div ref={dialogRef} className="bg-white rounded-2xl border border-slate-200 shadow-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto">
         <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200">
           <div className="flex items-center gap-2.5">
             <div className="p-2 rounded-lg bg-teal-50 text-teal-700">

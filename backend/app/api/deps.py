@@ -9,7 +9,7 @@ from app.core.config import get_settings
 from app.core.rate_limit import get_client_ip, rate_limiter
 from app.core.security import decode_access_token, token_revocation_store
 from app.db.session import get_db
-from app.models.domain import User
+from app.models.domain import RevokedToken, User
 
 bearer_scheme = HTTPBearer(auto_error=False)
 
@@ -21,17 +21,24 @@ def enforce_rate_limit(request: Request) -> None:
 
 
 def get_current_user(
+    request: Request,
     credentials: Optional[HTTPAuthorizationCredentials] = Depends(bearer_scheme),
     db: Session = Depends(get_db),
 ) -> User:
-    if not credentials or credentials.scheme.lower() != "bearer":
+    raw_token: Optional[str] = None
+    if credentials and credentials.scheme.lower() == "bearer":
+        raw_token = credentials.credentials
+    elif request.cookies.get("medisync_access_token"):
+        raw_token = request.cookies.get("medisync_access_token")
+
+    if not raw_token:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Authentication credentials were not provided.",
             headers={"WWW-Authenticate": "Bearer"},
         )
     try:
-        payload = decode_access_token(credentials.credentials)
+        payload = decode_access_token(raw_token)
     except jwt.ExpiredSignatureError:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
@@ -45,7 +52,10 @@ def get_current_user(
             headers={"WWW-Authenticate": "Bearer"},
         )
 
-    if token_revocation_store.is_revoked(str(payload.get("jti", ""))):
+    jti = str(payload.get("jti", ""))
+    if token_revocation_store.is_revoked(jti) or (
+        jti and db.query(RevokedToken.id).filter(RevokedToken.jti == jti).first() is not None
+    ):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Session token has been revoked. Please log in again.",

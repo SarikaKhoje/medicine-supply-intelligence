@@ -14,12 +14,20 @@ def test_login_and_me_profile(client):
     assert data["permissions"]["cross_facility"] is True
 
 
-def test_logout_revokes_jwt_server_side(client):
-    token = login_token(client, "admin@medisync.ai", "Admin@1234")
+def test_logout_revokes_jwt_server_side_and_cookie(client):
+    res_login = client.post("/api/auth/login", json={"email": "admin@medisync.ai", "password": "Admin@1234"})
+    assert res_login.status_code == 200
+    token = res_login.json()["access_token"]
+    assert "medisync_access_token" in res_login.cookies
+
     headers = {"Authorization": f"Bearer {token}"}
     assert client.get("/api/auth/me", headers=headers).status_code == 200
     assert client.post("/api/auth/logout", headers=headers).status_code == 200
-    # Reusing token after logout must be rejected with 401
+
+    # Clearing in-memory revocation cache proves DB-backed RevokedToken persistence works
+    from app.core.security import token_revocation_store
+
+    token_revocation_store.reset()
     revoked_res = client.get("/api/auth/me", headers=headers)
     assert revoked_res.status_code == 401
 
@@ -106,3 +114,4 @@ def test_security_headers_present(client):
     assert res.status_code == 200
     assert res.headers.get("X-Content-Type-Options") == "nosniff"
     assert res.headers.get("X-Frame-Options") == "DENY"
+    assert "default-src 'self'" in res.headers.get("Content-Security-Policy", "")

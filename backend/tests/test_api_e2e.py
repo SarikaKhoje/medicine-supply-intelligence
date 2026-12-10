@@ -114,3 +114,29 @@ def test_negative_boundary_validation_and_conflict_handling(client):
         json={"name": "Invalid", "demand_multiplier": 99.0},
     )
     assert bad_sim.status_code == 422
+
+
+def test_additional_routes_optimize_reject_procure_audit_and_explanations(client):
+    token = login_token(client, "admin@medisync.ai", "Admin@1234")
+    headers = {"Authorization": f"Bearer {token}"}
+
+    assert client.get("/api/facilities/network-directory", headers=headers).status_code == 200
+    assert client.get("/api/ai/explanations?limit=5", headers=headers).status_code == 200
+    assert client.get("/api/ai/prediction-history?limit=10", headers=headers).status_code == 200
+    assert client.get("/api/reports/audit-logs?limit=10", headers=headers).status_code == 200
+
+    # Re-run optimization, then reject one proposal
+    opt = client.post("/api/redistribution/optimize", headers=headers, json={"horizon_days": 14, "transport_disruption_pct": 0})
+    assert opt.status_code == 200
+    recs = client.get("/api/redistribution/recommendations?status=proposed", headers=headers).json()["recommendations"]
+    assert len(recs) > 0
+    rej = client.post(f"/api/redistribution/{recs[-1]['id']}/reject", headers=headers, json={"decision_notes": "Deferred"})
+    assert rej.status_code == 200
+    assert rej.json()["status"] == "rejected"
+
+    # Approve one procurement recommendation
+    proc_recs = client.get("/api/procurement/recommendations?status=recommended", headers=headers).json()["recommendations"]
+    if proc_recs:
+        po_res = client.post(f"/api/procurement/{proc_recs[0]['id']}/approve", headers=headers)
+        assert po_res.status_code == 200
+        assert po_res.json()["status"] == "ordered"

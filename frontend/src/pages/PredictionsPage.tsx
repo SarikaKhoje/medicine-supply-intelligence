@@ -233,7 +233,7 @@ export const PredictionsPage: React.FC = () => {
           </div>
         </div>
 
-        <div className="h-72">
+        <div role="img" aria-label="Area chart comparing 30-day historical actual consumption and ML demand forecast with 80 percent prediction intervals" className="h-72">
           <ResponsiveContainer width="100%" height="100%">
             <AreaChart data={seriesChart}>
               <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
@@ -254,6 +254,7 @@ export const PredictionsPage: React.FC = () => {
         <h2 className="text-sm font-bold text-navy-900 mb-3">Facility-Medicine Stockout Predictions & SHAP Explainability</h2>
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
+            <caption className="sr-only">Facility and medicine stockout risk predictions with SHAP explainability triggers</caption>
             <thead>
               <tr className="border-b border-slate-200 text-slate-500">
                 <th scope="col" className="py-2 pr-2">Facility</th>

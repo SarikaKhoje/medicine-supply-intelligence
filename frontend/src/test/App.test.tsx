@@ -88,6 +88,11 @@ describe("MediSync AI Frontend Components & Accessibility", () => {
     expect(dialog).toHaveAttribute("aria-modal", "true");
     expect(screen.getByText(/Estimated days of inventory cover/i)).toBeInTheDocument();
 
+    const closeBtn = screen.getByRole("button", { name: /Close SHAP explanation dialog/i });
+    expect(document.activeElement).toBe(closeBtn);
+    fireEvent.keyDown(window, { key: "Tab" });
+    expect(document.activeElement).toBe(closeBtn);
+
     fireEvent.keyDown(window, { key: "Escape" });
     expect(onClose).toHaveBeenCalledTimes(1);
   });

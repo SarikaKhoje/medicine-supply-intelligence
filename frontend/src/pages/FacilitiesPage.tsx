@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -6,6 +6,7 @@ import { Building2, Plus, X } from "lucide-react";
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { api } from "../api/client";
 import { useAuth } from "../context/AuthContext";
+import { useAccessibleModal } from "../hooks/useAccessibleModal";
 import { RiskBadge } from "../components/RiskBadge";
 
 const facSchema = z.object({
@@ -28,6 +29,10 @@ export const FacilitiesPage: React.FC = () => {
   const [selectedDetail, setSelectedDetail] = useState<any | null>(null);
   const [showModal, setShowModal] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const modalRef = useRef<HTMLDivElement>(null);
+  const closeModalBtnRef = useRef<HTMLButtonElement>(null);
+
+  useAccessibleModal(showModal, () => setShowModal(false), modalRef, closeModalBtnRef);
 
   const {
     register,
@@ -54,15 +59,6 @@ export const FacilitiesPage: React.FC = () => {
   useEffect(() => {
     loadFacilities();
   }, []);
-
-  useEffect(() => {
-    if (!showModal) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setShowModal(false);
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [showModal]);
 
   const inspectFacility = async (id: number) => {
     const res = await api.get(`/api/facilities/${id}`);
@@ -105,7 +101,7 @@ export const FacilitiesPage: React.FC = () => {
 
       <div className="card-panel p-5">
         <h2 className="text-sm font-semibold text-navy-900 mb-4">Facility Stock & Risk Comparison</h2>
-        <div className="h-64">
+        <div role="img" aria-label="Bar chart comparing total medicine stock units across healthcare facilities" className="h-64">
           <ResponsiveContainer width="100%" height="100%">
             <BarChart data={facilities}>
               <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
@@ -189,6 +185,7 @@ export const FacilitiesPage: React.FC = () => {
           </div>
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
+              <caption className="sr-only">Live stockout risk snapshot for selected facility</caption>
               <thead>
                 <tr className="border-b border-slate-200 text-slate-600">
                   <th scope="col" className="py-2">Medicine</th>
@@ -226,12 +223,13 @@ export const FacilitiesPage: React.FC = () => {
             if (e.target === e.currentTarget) setShowModal(false);
           }}
         >
-          <div className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-xl">
+          <div ref={modalRef} className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-xl">
             <div className="flex items-center justify-between mb-4">
               <h3 id="create-facility-title" className="text-base font-bold text-navy-900">
                 Register New Healthcare Facility
               </h3>
               <button
+                ref={closeModalBtnRef}
                 type="button"
                 onClick={() => setShowModal(false)}
                 aria-label="Close register facility dialog"

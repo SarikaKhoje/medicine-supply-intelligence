@@ -254,7 +254,7 @@ export const SimulatorPage: React.FC = () => {
           <div className="grid lg:grid-cols-2 gap-6">
             <div className="card-panel p-5">
               <h3 className="text-sm font-bold text-navy-900 mb-4">Original vs Crisis Scenario Comparison</h3>
-              <div className="h-64">
+              <div role="img" aria-label="Grouped bar chart comparing baseline vs crisis scenario alerts, transfers, and resilience score" className="h-64">
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={chartData}>
                     <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
@@ -296,6 +296,7 @@ export const SimulatorPage: React.FC = () => {
           <h3 className="text-sm font-bold text-navy-900 mb-3">Recent Simulation Runs</h3>
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
+              <caption className="sr-only">History of executed crisis simulation scenarios</caption>
               <thead>
                 <tr className="border-b border-slate-200 text-slate-600">
                   <th scope="col" className="py-2">Scenario</th>

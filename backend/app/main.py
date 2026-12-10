@@ -2,6 +2,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import Depends, FastAPI, Request, status
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import JSONResponse
 from sqlalchemy import text
 
@@ -20,7 +21,7 @@ from app.core.config import get_settings
 from app.core.logging_config import logger
 from app.db.base import Base
 from app.db.session import SessionLocal, engine
-from app.ml.pipeline import ensure_models_ready
+from app.ml.pipeline import compute_live_predictions, ensure_models_ready
 from app.ml.synthetic_data import seed_database
 
 settings = get_settings()
@@ -34,6 +35,7 @@ async def lifespan(_app: FastAPI):
     try:
         seed_database(db, seed=settings.RANDOM_SEED)
         ensure_models_ready(db)
+        compute_live_predictions(db)
     except Exception as exc:
         logger.exception("Startup initialization error: %s", exc)
     finally:
@@ -55,6 +57,7 @@ app = FastAPI(
     dependencies=[Depends(enforce_rate_limit)],
 )
 
+app.add_middleware(GZipMiddleware, minimum_size=500)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.cors_origins_list,
@@ -71,6 +74,12 @@ async def add_security_headers(request: Request, call_next):
     response.headers["X-Frame-Options"] = "DENY"
     response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
     response.headers["Permissions-Policy"] = "geolocation=(), microphone=(), camera=()"
+    if request.url.path.startswith(("/docs", "/redoc")):
+        response.headers["Content-Security-Policy"] = "default-src 'self' https://cdn.jsdelivr.net 'unsafe-inline'; img-src 'self' data: https://fastapi.tiangolo.com; frame-ancestors 'none';"
+    else:
+        response.headers["Content-Security-Policy"] = "default-src 'self'; frame-ancestors 'none'; object-src 'none';"
+    if settings.ENVIRONMENT.lower() == "production":
+        response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
     response.headers["Cache-Control"] = "no-store" if request.url.path.startswith("/api/auth") else "private, max-age=0"
     return response
 

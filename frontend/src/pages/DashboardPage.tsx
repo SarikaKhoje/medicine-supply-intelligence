@@ -168,7 +168,7 @@ export const DashboardPage: React.FC = () => {
 
         <div className="card-panel p-5">
           <h2 className="text-sm font-semibold text-navy-900 mb-4">Stockout Risk Distribution</h2>
-          <div className="h-64">
+          <div role="img" aria-label="Bar chart showing counts of Critical, High, Medium, and Low stockout risk lines" className="h-64">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={data.risk_distribution}>
                 <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
@@ -187,7 +187,7 @@ export const DashboardPage: React.FC = () => {
 
         <div className="card-panel p-5">
           <h2 className="text-sm font-semibold text-navy-900 mb-4">Usable Inventory by Therapeutic Category</h2>
-          <div className="h-64">
+          <div role="img" aria-label="Horizontal bar chart showing usable stock units by therapeutic category" className="h-64">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={data.category_stock} layout="vertical" margin={{ left: 20 }}>
                 <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
@@ -212,6 +212,7 @@ export const DashboardPage: React.FC = () => {
           </div>
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
+              <caption className="sr-only">Priority medicine stockout alerts across facilities</caption>
               <thead>
                 <tr className="border-b border-slate-200 text-slate-500">
                   <th scope="col" className="py-2 pr-2">Facility</th>
