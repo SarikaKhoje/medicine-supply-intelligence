@@ -8,13 +8,14 @@ from sqlalchemy.orm import Session, joinedload
 from app.api.deps import bearer_scheme, get_current_user
 from app.core.config import get_settings
 from app.core.rate_limit import get_client_ip, rate_limiter
-from app.core.security import create_access_token, decode_access_token, token_revocation_store, verify_password
+from app.core.security import create_access_token, decode_access_token, hash_password, token_revocation_store, verify_password
 from app.db.session import get_db
 from app.models.domain import RevokedToken, User
 from app.schemas.schemas import LoginRequest, TokenResponse, UserProfile
 from app.services.audit import log_audit_event
 
 router = APIRouter(prefix="/api/auth", tags=["Authentication"])
+_DUMMY_ARGON2_HASH = hash_password("DummyTimingProtection#2026")
 
 
 def _to_user_profile(user: User) -> UserProfile:
@@ -42,7 +43,8 @@ def login(payload: LoginRequest, request: Request, response: Response, db: Sessi
         .filter(User.email == payload.email.lower().strip())
         .first()
     )
-    if not user or not user.is_active or not verify_password(payload.password, user.hashed_password):
+    password_ok = verify_password(payload.password, user.hashed_password) if user else verify_password(payload.password, _DUMMY_ARGON2_HASH) and False
+    if not user or not user.is_active or not password_ok:
         log_audit_event(
             db,
             action="AUTH_LOGIN_FAILED",
@@ -110,6 +112,8 @@ def logout(
             exp_ts = int(payload.get("exp", 0))
             token_revocation_store.revoke(jti, exp_ts)
             if jti and not db.query(RevokedToken.id).filter(RevokedToken.jti == jti).first():
+                now_ts = int(datetime.now(timezone.utc).timestamp())
+                db.query(RevokedToken).filter(RevokedToken.expires_at <= now_ts).delete(synchronize_session=False)
                 db.add(RevokedToken(jti=jti, expires_at=exp_ts))
                 db.commit()
         except Exception:

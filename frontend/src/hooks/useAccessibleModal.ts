@@ -15,6 +15,8 @@ export function useAccessibleModal(
     if (!isOpen) return;
 
     previousFocusRef.current = document.activeElement as HTMLElement | null;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
 
     if (initialFocusRef?.current) {
       initialFocusRef.current.focus();
@@ -50,6 +52,7 @@ export function useAccessibleModal(
     window.addEventListener("keydown", handleKeyDown);
     return () => {
       window.removeEventListener("keydown", handleKeyDown);
+      document.body.style.overflow = prevOverflow;
       previousFocusRef.current?.focus?.();
     };
   }, [isOpen, onClose, dialogRef, initialFocusRef]);

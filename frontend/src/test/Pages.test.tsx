@@ -2,6 +2,8 @@ import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { AuthProvider } from "../context/AuthContext";
+import { Layout } from "../components/Layout";
+import { StockAdjustmentModal } from "../components/inventory/StockAdjustmentModal";
 import { ExpiryPage } from "../pages/ExpiryPage";
 import { FacilitiesPage } from "../pages/FacilitiesPage";
 import { InventoryPage } from "../pages/InventoryPage";
@@ -163,5 +165,40 @@ describe("All Remaining Pages & Accessibility Controls", () => {
 
     getSpy.mockRestore();
     postSpy.mockRestore();
+  });
+
+  it("renders Layout with skip-to-content link, navigation landmark, and StockAdjustmentModal focus trap", () => {
+    const onClose = vi.fn();
+    const onSubmit = vi.fn((e) => e.preventDefault());
+    render(
+      <AuthProvider>
+        <MemoryRouter>
+          <Layout />
+          <StockAdjustmentModal
+            isOpen={true}
+            onClose={onClose}
+            onSubmit={onSubmit}
+            form={{
+              facility_id: 1,
+              medicine_id: 1,
+              batch_number: "BCH-001",
+              expiry_date: "2027-01-01",
+              quantity_delta: 25,
+              movement_type: "receipt",
+              notes: "Test",
+            }}
+            setForm={vi.fn()}
+            facilities={[{ id: 1, name: "Metro Apex" }]}
+            medicines={[{ id: 1, name: "Meropenem", sku: "MED-001" }]}
+          />
+        </MemoryRouter>
+      </AuthProvider>
+    );
+
+    expect(screen.getByText("Skip to main content")).toHaveAttribute("href", "#main-content");
+    expect(screen.getByRole("navigation", { name: "Primary Navigation" })).toBeInTheDocument();
+    expect(screen.getByRole("dialog")).toHaveAttribute("aria-modal", "true");
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(onClose).toHaveBeenCalledTimes(1);
   });
 });

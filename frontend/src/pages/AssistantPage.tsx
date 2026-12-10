@@ -99,7 +99,11 @@ export const AssistantPage: React.FC = () => {
               </div>
             </div>
           ))}
-          {loading && <div className="text-xs text-slate-400">Querying live ML predictions & optimization records...</div>}
+          {loading && (
+            <div role="status" className="text-xs text-slate-600">
+              Querying live ML predictions & optimization records...
+            </div>
+          )}
         </div>
 
         <form

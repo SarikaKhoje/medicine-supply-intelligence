@@ -190,24 +190,17 @@ def _forecast_batch_30d(
     }
 
 
-def _score_stockout_and_shap(
+def _build_stockout_feature_matrix(
     inputs: Dict[str, Any],
     fc_batch: Dict[str, Any],
-    stockout_bundle: Dict[str, Any],
     supplier_delay_days: int,
-    include_daily_series: bool,
 ) -> Dict[str, Any]:
-    """Compute stockout probabilities, batch SHAP TreeExplainer attributions, and structured outputs."""
+    """Assemble vectorized feature matrix for stockout classification and SHAP evaluation."""
     pairs = inputs["pairs"]
     suppliers = inputs["suppliers"]
     usable_inv = inputs["usable_inv"]
     safety_map = inputs["safety_map"]
-    incoming_map = inputs["incoming_map"]
-
     pred_mat = fc_batch["pred_mat"]
-    low_mat = fc_batch["low_mat"]
-    high_mat = fc_batch["high_mat"]
-    step_dates = fc_batch["step_dates"]
     hist_scaled_list = fc_batch["hist_scaled_list"]
 
     n_pairs = len(pairs)
@@ -216,12 +209,7 @@ def _score_stockout_and_shap(
     days_covers = np.zeros(n_pairs, dtype=np.float64)
     safeties = np.zeros(n_pairs, dtype=np.float64)
     eff_leads = np.zeros(n_pairs, dtype=int)
-
     f7_totals = np.sum(pred_mat[:, :7], axis=1)
-    f15_totals = np.sum(pred_mat[:, :15], axis=1)
-    f30_totals = np.sum(pred_mat, axis=1)
-    l30_totals = np.sum(low_mat, axis=1)
-    h30_totals = np.sum(high_mat, axis=1)
 
     for i, (fac, med) in enumerate(pairs):
         k = (fac.id, med.id)
@@ -257,9 +245,79 @@ def _score_stockout_and_shap(
             1.0 if med.is_critical else 0.0,
         ]
 
-    cls_model = stockout_bundle["model"]
+    return {
+        "X_cls": X_cls,
+        "eff_dailies": eff_dailies,
+        "days_covers": days_covers,
+        "safeties": safeties,
+        "eff_leads": eff_leads,
+        "f7_totals": f7_totals,
+    }
+
+
+def _format_shap_entry(
+    sv: np.ndarray,
+    vals: np.ndarray,
+    base_val: float,
+    prob: float,
+    risk_cat: str,
+    fac_name: str,
+    med_name: str,
+    intervention: str,
+) -> Dict[str, Any]:
+    """Format SHAP attributions and plain-language clinical explanation for one prediction."""
+    contributions = [
+        {
+            "feature": fname,
+            "label": FEATURE_HUMAN_LABELS.get(fname, fname),
+            "feature_value": round(float(vals[idx]), 3),
+            "shap_value": round(float(sv[idx]), 5),
+            "direction": "increases_risk" if float(sv[idx]) > 0 else "reduces_risk",
+        }
+        for idx, fname in enumerate(STOCKOUT_FEATURE_NAMES)
+    ]
+    contributions.sort(key=lambda c: abs(c["shap_value"]), reverse=True)
+    top_factors = contributions[:6]
+    pos_text = ", ".join([f"{c['label']} ({c['feature_value']})" for c in top_factors if c["shap_value"] > 0][:3])
+    neg_text = ", ".join([f"{c['label']} ({c['feature_value']})" for c in top_factors if c["shap_value"] < 0][:2])
+
+    if pos_text and neg_text:
+        summary = f"{fac_name} shows {risk_cat} stockout risk ({prob * 100:.1f}%) for {med_name}, driven upward primarily by {pos_text}, partially offset by {neg_text}."
+    elif pos_text:
+        summary = f"{fac_name} shows {risk_cat} stockout risk ({prob * 100:.1f}%) for {med_name}, driven primarily by {pos_text}."
+    else:
+        summary = f"{fac_name} shows {risk_cat} stockout risk ({prob * 100:.1f}%) for {med_name}, supported by protective buffers in {neg_text or 'current stock levels'}."
+
+    return {
+        "method": "SHAP TreeExplainer",
+        "base_value": base_val,
+        "predicted_probability": round(prob, 4),
+        "risk_category": risk_cat,
+        "top_contributions": top_factors,
+        "all_contributions": contributions,
+        "plain_language_explanation": summary,
+        "suggested_corrective_action": intervention,
+    }
+
+
+def _score_stockout_and_shap(
+    inputs: Dict[str, Any],
+    fc_batch: Dict[str, Any],
+    stockout_bundle: Dict[str, Any],
+    supplier_delay_days: int,
+    include_daily_series: bool,
+) -> Dict[str, Any]:
+    """Compute stockout probabilities, batch SHAP TreeExplainer attributions, and structured outputs."""
+    pairs = inputs["pairs"]
+    usable_inv = inputs["usable_inv"]
+    incoming_map = inputs["incoming_map"]
+    pred_mat, low_mat, high_mat, step_dates = fc_batch["pred_mat"], fc_batch["low_mat"], fc_batch["high_mat"], fc_batch["step_dates"]
+
+    feat_ctx = _build_stockout_feature_matrix(inputs, fc_batch, supplier_delay_days)
+    X_cls = feat_ctx["X_cls"]
+
+    ml_probs = stockout_bundle["model"].predict_proba(X_cls)[:, 1]
     explainer = stockout_bundle["explainer"]
-    ml_probs = cls_model.predict_proba(X_cls)[:, 1]
     raw_shap_batch = explainer.shap_values(X_cls)
 
     if isinstance(raw_shap_batch, list):
@@ -275,6 +333,11 @@ def _score_stockout_and_shap(
             ev = explainer.expected_value[0] if isinstance(explainer.expected_value, (list, np.ndarray)) else explainer.expected_value
     base_val = round(float(np.asarray(ev).item()), 5)
 
+    f15_totals = np.sum(pred_mat[:, :15], axis=1)
+    f30_totals = np.sum(pred_mat, axis=1)
+    l30_totals = np.sum(low_mat, axis=1)
+    h30_totals = np.sum(high_mat, axis=1)
+
     demand_forecasts: List[Dict[str, Any]] = []
     stockout_predictions: List[Dict[str, Any]] = []
     demand_14d_map: Dict[Tuple[int, int], float] = {}
@@ -284,12 +347,9 @@ def _score_stockout_and_shap(
     for i, (fac, med) in enumerate(pairs):
         k = (fac.id, med.id)
         curr_stock = int(usable_inv.get(k, 0))
-        f7 = round(float(f7_totals[i]), 1)
+        f7 = round(float(feat_ctx["f7_totals"][i]), 1)
         f15 = round(float(f15_totals[i]), 1)
         f30 = round(float(f30_totals[i]), 1)
-        l30 = round(float(l30_totals[i]), 1)
-        h30 = round(float(h30_totals[i]), 1)
-
         demand_14d_map[k] = f15 * (14.0 / 15.0)
         demand_30d_map[k] = f30
 
@@ -306,8 +366,8 @@ def _score_stockout_and_shap(
             "forecast_7d": f7,
             "forecast_15d": f15,
             "forecast_30d": f30,
-            "lower_30d": l30,
-            "upper_30d": h30,
+            "lower_30d": round(float(l30_totals[i]), 1),
+            "upper_30d": round(float(h30_totals[i]), 1),
             "avg_daily_forecast": round(f30 / 30.0, 2),
         }
         if include_daily_series:
@@ -323,8 +383,8 @@ def _score_stockout_and_shap(
             ]
         demand_forecasts.append(fc_entry)
 
-        days_cover = float(days_covers[i])
-        eff_lead = int(eff_leads[i])
+        days_cover = float(feat_ctx["days_covers"][i])
+        eff_lead = int(feat_ctx["eff_leads"][i])
         ml_prob = float(ml_probs[i])
         if days_cover <= 2.5:
             prob = max(ml_prob, min(0.97, 0.78 + (2.5 - days_cover) * 0.07))
@@ -334,44 +394,8 @@ def _score_stockout_and_shap(
             prob = ml_prob
 
         risk_cat, intervention = classify_stockout_risk(prob, days_cover, eff_lead)
-        expected_shortage_14d = max(0.0, round(demand_14d_map[k] + safeties[i] * 0.4 - curr_stock - incoming_map.get(k, 0), 1))
-
-        sv = shap_mat[i]
-        vals = X_cls[i]
-        contributions = [
-            {
-                "feature": fname,
-                "label": FEATURE_HUMAN_LABELS.get(fname, fname),
-                "feature_value": round(float(vals[idx]), 3),
-                "shap_value": round(float(sv[idx]), 5),
-                "direction": "increases_risk" if float(sv[idx]) > 0 else "reduces_risk",
-            }
-            for idx, fname in enumerate(STOCKOUT_FEATURE_NAMES)
-        ]
-        contributions.sort(key=lambda c: abs(c["shap_value"]), reverse=True)
-        top_factors = contributions[:6]
-        pos_drivers = [c for c in top_factors if c["shap_value"] > 0][:3]
-        neg_drivers = [c for c in top_factors if c["shap_value"] < 0][:2]
-        pos_text = ", ".join(f"{c['label']} ({c['feature_value']})" for c in pos_drivers)
-        neg_text = ", ".join(f"{c['label']} ({c['feature_value']})" for c in neg_drivers)
-
-        if pos_text and neg_text:
-            summary = f"{fac.name} shows {risk_cat} stockout risk ({prob * 100:.1f}%) for {med.name}, driven upward primarily by {pos_text}, partially offset by {neg_text}."
-        elif pos_text:
-            summary = f"{fac.name} shows {risk_cat} stockout risk ({prob * 100:.1f}%) for {med.name}, driven primarily by {pos_text}."
-        else:
-            summary = f"{fac.name} shows {risk_cat} stockout risk ({prob * 100:.1f}%) for {med.name}, supported by protective buffers in {neg_text or 'current stock levels'}."
-
-        shap_info = {
-            "method": "SHAP TreeExplainer",
-            "base_value": base_val,
-            "predicted_probability": round(prob, 4),
-            "risk_category": risk_cat,
-            "top_contributions": top_factors,
-            "all_contributions": contributions,
-            "plain_language_explanation": summary,
-            "suggested_corrective_action": intervention,
-        }
+        expected_shortage_14d = max(0.0, round(demand_14d_map[k] + feat_ctx["safeties"][i] * 0.4 - curr_stock - incoming_map.get(k, 0), 1))
+        shap_info = _format_shap_entry(shap_mat[i], X_cls[i], base_val, prob, risk_cat, fac.name, med.name, intervention)
 
         stockout_predictions.append(
             {
@@ -384,9 +408,9 @@ def _score_stockout_and_shap(
                 "category": med.category,
                 "is_critical": med.is_critical,
                 "current_stock": curr_stock,
-                "safety_stock": int(safeties[i]),
+                "safety_stock": int(feat_ctx["safeties"][i]),
                 "incoming_stock": incoming_map.get(k, 0),
-                "avg_daily_consumption": round(float(eff_dailies[i]), 2),
+                "avg_daily_consumption": round(float(feat_ctx["eff_dailies"][i]), 2),
                 "forecast_7d_demand": f7,
                 "supplier_lead_time_days": eff_lead,
                 "stockout_probability": round(prob, 4),
@@ -397,11 +421,7 @@ def _score_stockout_and_shap(
                 "shap_explanation": shap_info,
             }
         )
-        stockout_risk_map[k] = {
-            "probability": round(prob, 4),
-            "risk_category": risk_cat,
-            "days_to_stockout": round(days_cover, 1),
-        }
+        stockout_risk_map[k] = {"probability": round(prob, 4), "risk_category": risk_cat, "days_to_stockout": round(days_cover, 1)}
 
     risk_order = {"Critical": 0, "High": 1, "Medium": 2, "Low": 3}
     stockout_predictions.sort(key=lambda x: (risk_order.get(x["risk_category"], 4), -x["stockout_probability"], x["days_to_stockout"]))

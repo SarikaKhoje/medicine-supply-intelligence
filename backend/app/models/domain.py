@@ -230,6 +230,9 @@ class TransportRoute(Base):
 
 class RedistributionRecommendation(Base):
     __tablename__ = "redistribution_recommendations"
+    __table_args__ = (
+        Index("ix_redist_status_benefit", "status", "net_benefit_score"),
+    )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
     run_id: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
@@ -268,6 +271,9 @@ class TransferProposal(Base):
 
 class ProcurementRecommendation(Base):
     __tablename__ = "procurement_recommendations"
+    __table_args__ = (
+        Index("ix_proc_status_risk", "status", "stockout_risk_score"),
+    )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
     facility_id: Mapped[int] = mapped_column(ForeignKey("facilities.id"), nullable=False, index=True)

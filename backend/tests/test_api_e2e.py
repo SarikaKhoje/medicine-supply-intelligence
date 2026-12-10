@@ -140,3 +140,19 @@ def test_additional_routes_optimize_reject_procure_audit_and_explanations(client
         po_res = client.post(f"/api/procurement/{proc_recs[0]['id']}/approve", headers=headers)
         assert po_res.status_code == 200
         assert po_res.json()["status"] == "ordered"
+
+    # Additional report, facility update, and multi-intent assistant queries
+    assert client.get("/api/reports/inventory", headers=headers).status_code == 200
+    assert client.get("/api/reports/stockout", headers=headers).status_code == 200
+    assert client.patch("/api/facilities/1", headers=headers, json={"bed_capacity": 650}).status_code == 200
+
+    for q in [
+        "Why is Metro Apex at critical risk?",
+        "Which medicines are likely to expire soon?",
+        "Which redistribution action is best?",
+        "How much medicine should we procure?",
+        "What happens if supplier delivery is delayed?",
+    ]:
+        r = client.post("/api/assistant/query", headers=headers, json={"question": q})
+        assert r.status_code == 200
+        assert len(r.json()["answer"]) > 15

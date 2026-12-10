@@ -113,7 +113,7 @@ export const ProcurementPage: React.FC = () => {
                   <td className="py-2.5 pr-2 font-medium text-navy-900">{r.facility_name}</td>
                   <td className="py-2.5 pr-2">
                     <div className="font-medium">{r.medicine_name}</div>
-                    <div className="text-[11px] text-slate-400">Order by {r.suggested_order_date}</div>
+                    <div className="text-[11px] text-slate-600">Order by {r.suggested_order_date}</div>
                   </td>
                   <td className="py-2.5 pr-2">
                     {r.supplier_name} ({r.supplier_lead_time_days}d)

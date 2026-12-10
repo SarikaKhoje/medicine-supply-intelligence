@@ -161,7 +161,7 @@ export const DashboardPage: React.FC = () => {
               </div>
             ))}
           </div>
-          <p className="mt-4 text-[11px] text-slate-400 border-t border-slate-100 pt-2">
+          <p className="mt-4 text-[11px] text-slate-600 border-t border-slate-100 pt-2">
             {resilience.methodology_note}
           </p>
         </div>

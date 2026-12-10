@@ -114,4 +114,16 @@ def test_security_headers_present(client):
     assert res.status_code == 200
     assert res.headers.get("X-Content-Type-Options") == "nosniff"
     assert res.headers.get("X-Frame-Options") == "DENY"
+    assert res.headers.get("X-Permitted-Cross-Domain-Policies") == "none"
     assert "default-src 'self'" in res.headers.get("Content-Security-Policy", "")
+
+
+def test_cookie_only_authentication_works(client):
+    login_res = client.post("/api/auth/login", json={"email": "director.mumbai@medisync.ai", "password": "Hospital@1234"})
+    assert login_res.status_code == 200
+    cookie_val = login_res.cookies.get("medisync_access_token")
+    assert cookie_val
+    # Authenticate using HttpOnly cookie only (no Authorization Bearer header)
+    me_res = client.get("/api/auth/me", headers={"Cookie": f"medisync_access_token={cookie_val}"})
+    assert me_res.status_code == 200
+    assert me_res.json()["facility_id"] == 1
