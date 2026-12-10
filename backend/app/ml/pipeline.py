@@ -109,13 +109,16 @@ def train_and_register_all_models(db: Session) -> Dict[str, Any]:
     }
 
 
-_TRAIN_LOCK = threading.Lock()
+_TRAIN_LOCK = threading.RLock()
 
 
 def ensure_models_ready(db: Session) -> None:
     settings = get_settings()
     demand_path = settings.artifacts_path / "demand_forecast_bundle.joblib"
     stockout_path = settings.artifacts_path / "stockout_classifier_bundle.joblib"
+    if demand_path.exists() and stockout_path.exists():
+        if db.query(ModelVersion).filter(ModelVersion.is_active == True).count() >= 2:
+            return
     with _TRAIN_LOCK:
         has_mv = db.query(ModelVersion).filter(ModelVersion.is_active == True).count() >= 2
         if not demand_path.exists() or not stockout_path.exists() or not has_mv:
