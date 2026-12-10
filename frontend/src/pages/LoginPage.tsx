@@ -64,7 +64,11 @@ export const LoginPage: React.FC = () => {
       await login(values.email, values.password);
       navigate("/");
     } catch (err: any) {
-      setErrorMsg(err.response?.data?.detail || "Authentication failed. Verify credentials.");
+      if (!err.response) {
+        setErrorMsg("Unable to reach the backend API (CORS origin mismatch or server waking up). Please retry in a few seconds.");
+      } else {
+        setErrorMsg(err.response?.data?.detail || "Authentication failed. Verify credentials.");
+      }
     }
   };
 
@@ -74,7 +78,11 @@ export const LoginPage: React.FC = () => {
       await registerUser(values);
       navigate("/");
     } catch (err: any) {
-      setErrorMsg(err.response?.data?.detail || "Registration failed. Check details and retry.");
+      if (!err.response) {
+        setErrorMsg("Unable to reach the backend API (CORS origin mismatch or server waking up). Please retry in a few seconds.");
+      } else {
+        setErrorMsg(err.response?.data?.detail || "Registration failed. Check details and retry.");
+      }
     }
   };
 
