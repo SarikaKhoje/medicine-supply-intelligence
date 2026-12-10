@@ -58,6 +58,14 @@ class Settings(BaseSettings):
         path.mkdir(parents=True, exist_ok=True)
         return path
 
+    def validate_production_secrets(self) -> None:
+        default_dev = "medisync-dev-secret-key-change-in-production-9f8a7b6c5d4e3f2a"
+        if self.ENVIRONMENT.lower() == "production":
+            if self.JWT_SECRET_KEY == default_dev or "change-this" in self.JWT_SECRET_KEY or len(self.JWT_SECRET_KEY) < 32:
+                raise RuntimeError(
+                    "Insecure JWT_SECRET_KEY configured for production. Set a >=32-char random secret via environment."
+                )
+
 
 @lru_cache()
 def get_settings() -> Settings:

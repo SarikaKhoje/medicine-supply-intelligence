@@ -56,24 +56,30 @@ export const ProcurementPage: React.FC = () => {
       </div>
 
       {msg && (
-        <div className="p-3 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-medium">
+        <div role="status" aria-live="polite" className="p-3 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-900 text-xs font-medium">
           {msg}
         </div>
       )}
 
-      <div className="flex gap-2 border-b border-slate-200">
+      <div role="tablist" aria-label="Procurement sections" className="flex gap-2 border-b border-slate-200">
         <button
+          type="button"
+          role="tab"
+          aria-selected={tab === "recs"}
           onClick={() => setTab("recs")}
           className={`px-4 py-2 text-xs font-semibold border-b-2 ${
-            tab === "recs" ? "border-teal-600 text-teal-700" : "border-transparent text-slate-500"
+            tab === "recs" ? "border-teal-600 text-teal-800" : "border-transparent text-slate-600"
           }`}
         >
           AI Purchase Recommendations ({recs.length})
         </button>
         <button
+          type="button"
+          role="tab"
+          aria-selected={tab === "pos"}
           onClick={() => setTab("pos")}
           className={`px-4 py-2 text-xs font-semibold border-b-2 ${
-            tab === "pos" ? "border-teal-600 text-teal-700" : "border-transparent text-slate-500"
+            tab === "pos" ? "border-teal-600 text-teal-800" : "border-transparent text-slate-600"
           }`}
         >
           Active Purchase Orders ({pos.length})
@@ -84,16 +90,16 @@ export const ProcurementPage: React.FC = () => {
         <div className="card-panel p-5 overflow-x-auto">
           <table className="w-full text-left text-xs">
             <thead>
-              <tr className="border-b border-slate-200 text-slate-500">
-                <th className="py-2 pr-2">Facility</th>
-                <th className="py-2 pr-2">Medicine</th>
-                <th className="py-2 pr-2">Supplier (Lead)</th>
-                <th className="py-2 pr-2">Usable / Incoming</th>
-                <th className="py-2 pr-2">Rec Qty</th>
-                <th className="py-2 pr-2">Est. Cost</th>
-                <th className="py-2 pr-2">Priority</th>
-                <th className="py-2 pr-2">Status</th>
-                <th className="py-2 text-right">Action</th>
+              <tr className="border-b border-slate-200 text-slate-600">
+                <th scope="col" className="py-2 pr-2">Facility</th>
+                <th scope="col" className="py-2 pr-2">Medicine</th>
+                <th scope="col" className="py-2 pr-2">Supplier (Lead)</th>
+                <th scope="col" className="py-2 pr-2">Usable / Incoming</th>
+                <th scope="col" className="py-2 pr-2">Rec Qty</th>
+                <th scope="col" className="py-2 pr-2">Est. Cost</th>
+                <th scope="col" className="py-2 pr-2">Priority</th>
+                <th scope="col" className="py-2 pr-2">Status</th>
+                <th scope="col" className="py-2 text-right">Action</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
@@ -143,16 +149,16 @@ export const ProcurementPage: React.FC = () => {
         <div className="card-panel p-5 overflow-x-auto">
           <table className="w-full text-left text-xs">
             <thead>
-              <tr className="border-b border-slate-200 text-slate-500">
-                <th className="py-2">PO Number</th>
-                <th className="py-2">Facility</th>
-                <th className="py-2">Medicine</th>
-                <th className="py-2">Supplier</th>
-                <th className="py-2">Qty</th>
-                <th className="py-2">Total Cost</th>
-                <th className="py-2">Order Date</th>
-                <th className="py-2">Expected Delivery</th>
-                <th className="py-2">Status</th>
+              <tr className="border-b border-slate-200 text-slate-600">
+                <th scope="col" className="py-2">PO Number</th>
+                <th scope="col" className="py-2">Facility</th>
+                <th scope="col" className="py-2">Medicine</th>
+                <th scope="col" className="py-2">Supplier</th>
+                <th scope="col" className="py-2">Qty</th>
+                <th scope="col" className="py-2">Total Cost</th>
+                <th scope="col" className="py-2">Order Date</th>
+                <th scope="col" className="py-2">Expected Delivery</th>
+                <th scope="col" className="py-2">Status</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">

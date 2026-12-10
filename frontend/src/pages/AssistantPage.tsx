@@ -79,7 +79,7 @@ export const AssistantPage: React.FC = () => {
       </div>
 
       <div className="card-panel p-5 space-y-4 min-h-[380px] flex flex-col justify-between">
-        <div className="space-y-4 max-h-[480px] overflow-y-auto pr-1">
+        <div role="log" aria-live="polite" aria-label="AI Decision Assistant conversation" className="space-y-4 max-h-[480px] overflow-y-auto pr-1">
           {turns.map((t, i) => (
             <div key={i} className={`flex ${t.role === "user" ? "justify-end" : "justify-start"}`}>
               <div
@@ -109,7 +109,11 @@ export const AssistantPage: React.FC = () => {
           }}
           className="flex gap-2 pt-3 border-t border-slate-200"
         >
+          <label htmlFor="assistant-query-input" className="sr-only">
+            Ask a supply-chain intelligence question
+          </label>
           <input
+            id="assistant-query-input"
             value={question}
             onChange={(e) => setQuestion(e.target.value)}
             placeholder="Ask a supply-chain intelligence question..."

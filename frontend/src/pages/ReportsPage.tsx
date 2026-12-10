@@ -79,13 +79,13 @@ export const ReportsPage: React.FC = () => {
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
               <thead>
-                <tr className="border-b border-slate-200 text-slate-500">
-                  <th className="py-2">Timestamp</th>
-                  <th className="py-2">User</th>
-                  <th className="py-2">Role</th>
-                  <th className="py-2">Action</th>
-                  <th className="py-2">Resource</th>
-                  <th className="py-2">IP</th>
+                <tr className="border-b border-slate-200 text-slate-600">
+                  <th scope="col" className="py-2">Timestamp</th>
+                  <th scope="col" className="py-2">User</th>
+                  <th scope="col" className="py-2">Role</th>
+                  <th scope="col" className="py-2">Action</th>
+                  <th scope="col" className="py-2">Resource</th>
+                  <th scope="col" className="py-2">IP</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">

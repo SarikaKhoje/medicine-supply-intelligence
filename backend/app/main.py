@@ -28,6 +28,7 @@ settings = get_settings()
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
+    settings.validate_production_secrets()
     Base.metadata.create_all(bind=engine)
     db = SessionLocal()
     try:

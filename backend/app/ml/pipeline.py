@@ -1,5 +1,7 @@
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
+import threading
+import time
 from typing import Any, Dict, List, Optional, Tuple
 
 import joblib
@@ -10,7 +12,6 @@ from app.core.config import get_settings
 from app.core.logging_config import logger
 from app.ml.demand_forecasting import (
     CATEGORY_MAP,
-    forecast_series_for_pair,
     train_demand_forecasting_models,
 )
 from app.ml.explainability import FEATURE_HUMAN_LABELS, build_tree_explainer
@@ -38,29 +39,41 @@ from app.models.domain import (
     TransferProposal,
 )
 
-# In-memory cache of loaded joblib bundles + SHAP explainer for sub-50ms inference
+# In-memory cache of loaded joblib bundles + SHAP explainer & short-lived inference cache
 _MODEL_CACHE: Dict[str, Any] = {}
+_PREDICTION_CACHE: Dict[Tuple[Any, ...], Tuple[float, Dict[str, Any]]] = {}
+_CACHE_LOCK = threading.Lock()
+_PREDICTION_CACHE_TTL_SECONDS = 60.0
 
 
 def clear_model_cache() -> None:
-    _MODEL_CACHE.clear()
+    with _CACHE_LOCK:
+        _MODEL_CACHE.clear()
+        _PREDICTION_CACHE.clear()
+
+
+def invalidate_prediction_cache() -> None:
+    """Clear cached inference snapshots after inventory, facility, transfer, or model mutations."""
+    with _CACHE_LOCK:
+        _PREDICTION_CACHE.clear()
 
 
 def _load_bundles(artifacts_dir: Path) -> Tuple[Dict[str, Any], Dict[str, Any]]:
     demand_path = artifacts_dir / "demand_forecast_bundle.joblib"
     stockout_path = artifacts_dir / "stockout_classifier_bundle.joblib"
 
-    if "demand" not in _MODEL_CACHE and demand_path.exists():
-        _MODEL_CACHE["demand"] = joblib.load(demand_path)
-    if "stockout" not in _MODEL_CACHE and stockout_path.exists():
-        bundle = joblib.load(stockout_path)
-        bundle["explainer"] = build_tree_explainer(bundle["model"])
-        _MODEL_CACHE["stockout"] = bundle
+    with _CACHE_LOCK:
+        if "demand" not in _MODEL_CACHE and demand_path.exists():
+            _MODEL_CACHE["demand"] = joblib.load(demand_path)
+        if "stockout" not in _MODEL_CACHE and stockout_path.exists():
+            bundle = joblib.load(stockout_path)
+            bundle["explainer"] = build_tree_explainer(bundle["model"])
+            _MODEL_CACHE["stockout"] = bundle
 
-    if "demand" not in _MODEL_CACHE or "stockout" not in _MODEL_CACHE:
-        raise RuntimeError("ML model artifacts are not trained yet.")
+        if "demand" not in _MODEL_CACHE or "stockout" not in _MODEL_CACHE:
+            raise RuntimeError("ML model artifacts are not trained yet.")
 
-    return _MODEL_CACHE["demand"], _MODEL_CACHE["stockout"]
+        return _MODEL_CACHE["demand"], _MODEL_CACHE["stockout"]
 
 
 def train_and_register_all_models(db: Session) -> Dict[str, Any]:
@@ -72,7 +85,6 @@ def train_and_register_all_models(db: Session) -> Dict[str, Any]:
     demand_res = train_demand_forecasting_models(db, artifacts_dir, seed=settings.RANDOM_SEED)
     stockout_res = train_stockout_models(db, artifacts_dir, seed=settings.RANDOM_SEED)
 
-    # Mark prior active versions inactive
     db.query(ModelVersion).update({ModelVersion.is_active: False})
 
     ts_tag = datetime.now(timezone.utc).strftime("v%Y%m%d.%H%M%S")
@@ -108,7 +120,6 @@ def train_and_register_all_models(db: Session) -> Dict[str, Any]:
     db.refresh(mv_demand)
     db.refresh(mv_stockout)
 
-    # Generate and persist fresh inference & optimization results
     snapshot = refresh_network_intelligence(db, persist_records=True)
     logger.info("Models trained (%s) and network intelligence refreshed.", ts_tag)
 
@@ -151,30 +162,24 @@ def ensure_models_ready(db: Session) -> None:
         train_and_register_all_models(db)
 
 
-def compute_live_predictions(
+def _load_prediction_inputs(
     db: Session,
-    facility_id: Optional[int] = None,
-    medicine_id: Optional[int] = None,
-    demand_multiplier: float = 1.0,
-    supplier_delay_days: int = 0,
-    stock_depletion_pct: float = 0.0,
-    include_daily_series: bool = False,
+    facility_id: Optional[int],
+    medicine_id: Optional[int],
+    stock_depletion_pct: float,
+    today: date,
 ) -> Dict[str, Any]:
-    """Run live ML inference (Demand Forecasting + Stockout Risk + SHAP) across facility-medicine pairs."""
-    settings = get_settings()
-    ensure_models_ready(db)
-    demand_bundle, stockout_bundle = _load_bundles(settings.artifacts_path)
-
-    today = date.today()
+    """Load scoped facilities, medicines, suppliers, usable stock, history, and incoming shipments."""
     facilities = db.query(Facility).filter(Facility.is_active == True).all()
     if facility_id is not None:
         facilities = [f for f in facilities if f.id == facility_id]
+
     medicines = db.query(Medicine).all()
     if medicine_id is not None:
         medicines = [m for m in medicines if m.id == medicine_id]
+
     suppliers = {s.id: s for s in db.query(Supplier).all()}
 
-    # Usable non-expired inventory by (facility_id, medicine_id)
     inv_rows = (
         db.query(Inventory, MedicineBatch)
         .join(MedicineBatch, MedicineBatch.id == Inventory.batch_id)
@@ -188,10 +193,11 @@ def compute_live_predictions(
         if (batch.expiry_date - today).days <= 0 or batch.quality_status != "approved":
             continue
         k = (inv.facility_id, inv.medicine_id)
-        usable_inv[k] = usable_inv.get(k, 0) + int(round(max(0, inv.quantity_on_hand - inv.reserved_quantity) * depletion_factor))
+        usable_inv[k] = usable_inv.get(k, 0) + int(
+            round(max(0, inv.quantity_on_hand - inv.reserved_quantity) * depletion_factor)
+        )
         safety_map[k] = max(safety_map.get(k, 0), inv.safety_stock)
 
-    # Recent 35 days of consumption history per pair
     cutoff_35 = today - timedelta(days=36)
     cons_rows = (
         db.query(
@@ -211,31 +217,37 @@ def compute_live_predictions(
         history_map.setdefault(k, []).append(float(qty))
         last_date_map[k] = cdate
 
-    # Incoming shipments
     incoming_map: Dict[Tuple[int, int], int] = {}
     for shp in db.query(IncomingShipment).filter(IncomingShipment.status.in_(["scheduled", "in_transit", "delayed"])).all():
         k = (shp.facility_id, shp.medicine_id)
         incoming_map[k] = incoming_map.get(k, 0) + shp.quantity
 
-    cls_model = stockout_bundle["model"]
-    explainer = stockout_bundle["explainer"]
+    return {
+        "pairs": [(fac, med) for fac in facilities for med in medicines],
+        "suppliers": suppliers,
+        "usable_inv": usable_inv,
+        "safety_map": safety_map,
+        "history_map": history_map,
+        "last_date_map": last_date_map,
+        "incoming_map": incoming_map,
+    }
+
+
+def _forecast_batch_30d(
+    pairs: List[Tuple[Facility, Medicine]],
+    history_map: Dict[Tuple[int, int], List[float]],
+    last_date_map: Dict[Tuple[int, int], date],
+    usable_inv: Dict[Tuple[int, int], int],
+    demand_bundle: Dict[str, Any],
+    demand_multiplier: float,
+    today: date,
+) -> Dict[str, Any]:
+    """Run vectorized 30-day iterative forecasting + 80% prediction intervals across all pairs."""
     d_model = demand_bundle["model"]
     q10_model = demand_bundle["q10_model"]
     q90_model = demand_bundle["q90_model"]
 
-    pairs = [(fac, med) for fac in facilities for med in medicines]
-    if not pairs:
-        return {
-            "demand_forecasts": [],
-            "stockout_predictions": [],
-            "demand_14d_map": {},
-            "demand_30d_map": {},
-            "stockout_risk_map": {},
-            "total_usable_units": sum(usable_inv.values()),
-        }
-
     n_pairs = len(pairs)
-    # Vectorized 30-day autoregressive forecasting across all pairs simultaneously (30 batch calls instead of N*30)
     buf = np.zeros((n_pairs, 35 + 30), dtype=np.float64)
     inv_sim = np.zeros(n_pairs, dtype=np.float64)
     last_dates: List[date] = []
@@ -259,8 +271,6 @@ def compute_live_predictions(
     low_mat = np.zeros((n_pairs, 30), dtype=np.float64)
     high_mat = np.zeros((n_pairs, 30), dtype=np.float64)
     step_dates: List[List[str]] = [[] for _ in range(n_pairs)]
-
-    import math
 
     for step in range(30):
         pos = 35 + step
@@ -309,12 +319,42 @@ def compute_live_predictions(
         buf[:, pos] = p_step
         inv_sim = np.maximum(0.0, inv_sim - p_step)
 
-    # Vectorized stockout feature matrix & single-pass SHAP computation
+    return {
+        "pred_mat": pred_mat,
+        "low_mat": low_mat,
+        "high_mat": high_mat,
+        "step_dates": step_dates,
+        "hist_scaled_list": hist_scaled_list,
+    }
+
+
+def _score_stockout_and_shap(
+    inputs: Dict[str, Any],
+    fc_batch: Dict[str, Any],
+    stockout_bundle: Dict[str, Any],
+    supplier_delay_days: int,
+    include_daily_series: bool,
+) -> Dict[str, Any]:
+    """Compute stockout probabilities, batch SHAP TreeExplainer attributions, and structured outputs."""
+    pairs = inputs["pairs"]
+    suppliers = inputs["suppliers"]
+    usable_inv = inputs["usable_inv"]
+    safety_map = inputs["safety_map"]
+    incoming_map = inputs["incoming_map"]
+
+    pred_mat = fc_batch["pred_mat"]
+    low_mat = fc_batch["low_mat"]
+    high_mat = fc_batch["high_mat"]
+    step_dates = fc_batch["step_dates"]
+    hist_scaled_list = fc_batch["hist_scaled_list"]
+
+    n_pairs = len(pairs)
     X_cls = np.zeros((n_pairs, len(STOCKOUT_FEATURE_NAMES)), dtype=np.float64)
     eff_dailies = np.zeros(n_pairs, dtype=np.float64)
     days_covers = np.zeros(n_pairs, dtype=np.float64)
     safeties = np.zeros(n_pairs, dtype=np.float64)
     eff_leads = np.zeros(n_pairs, dtype=int)
+
     f7_totals = np.sum(pred_mat[:, :7], axis=1)
     f15_totals = np.sum(pred_mat[:, :15], axis=1)
     f30_totals = np.sum(pred_mat, axis=1)
@@ -355,8 +395,11 @@ def compute_live_predictions(
             1.0 if med.is_critical else 0.0,
         ]
 
+    cls_model = stockout_bundle["model"]
+    explainer = stockout_bundle["explainer"]
     ml_probs = cls_model.predict_proba(X_cls)[:, 1]
     raw_shap_batch = explainer.shap_values(X_cls)
+
     if isinstance(raw_shap_batch, list):
         shap_mat = np.asarray(raw_shap_batch[1], dtype=float)
         ev = explainer.expected_value[1] if isinstance(explainer.expected_value, (list, np.ndarray)) else explainer.expected_value
@@ -511,8 +554,72 @@ def compute_live_predictions(
     }
 
 
+def compute_live_predictions(
+    db: Session,
+    facility_id: Optional[int] = None,
+    medicine_id: Optional[int] = None,
+    demand_multiplier: float = 1.0,
+    supplier_delay_days: int = 0,
+    stock_depletion_pct: float = 0.0,
+    include_daily_series: bool = False,
+) -> Dict[str, Any]:
+    """Run (or serve TTL-cached) live ML inference + SHAP across scoped facility-medicine pairs."""
+    cache_key = (
+        facility_id,
+        medicine_id,
+        round(float(demand_multiplier), 4),
+        int(supplier_delay_days),
+        round(float(stock_depletion_pct), 4),
+        bool(include_daily_series),
+    )
+    now = time.monotonic()
+    with _CACHE_LOCK:
+        cached = _PREDICTION_CACHE.get(cache_key)
+        if cached and (now - cached[0]) < _PREDICTION_CACHE_TTL_SECONDS:
+            return cached[1]
+
+    settings = get_settings()
+    ensure_models_ready(db)
+    demand_bundle, stockout_bundle = _load_bundles(settings.artifacts_path)
+    today = date.today()
+
+    inputs = _load_prediction_inputs(db, facility_id, medicine_id, stock_depletion_pct, today)
+    if not inputs["pairs"]:
+        return {
+            "demand_forecasts": [],
+            "stockout_predictions": [],
+            "demand_14d_map": {},
+            "demand_30d_map": {},
+            "stockout_risk_map": {},
+            "total_usable_units": sum(inputs["usable_inv"].values()),
+        }
+
+    fc_batch = _forecast_batch_30d(
+        pairs=inputs["pairs"],
+        history_map=inputs["history_map"],
+        last_date_map=inputs["last_date_map"],
+        usable_inv=inputs["usable_inv"],
+        demand_bundle=demand_bundle,
+        demand_multiplier=demand_multiplier,
+        today=today,
+    )
+    result = _score_stockout_and_shap(
+        inputs=inputs,
+        fc_batch=fc_batch,
+        stockout_bundle=stockout_bundle,
+        supplier_delay_days=supplier_delay_days,
+        include_daily_series=include_daily_series,
+    )
+
+    with _CACHE_LOCK:
+        _PREDICTION_CACHE[cache_key] = (time.monotonic(), result)
+
+    return result
+
+
 def refresh_network_intelligence(db: Session, persist_records: bool = True) -> Dict[str, Any]:
     """Run full AI + Expiry + MILP Redistribution + Procurement + Resilience computation."""
+    invalidate_prediction_cache()
     live = compute_live_predictions(db, include_daily_series=False)
     expiry = analyze_expiry_risks(db)
     redist = solve_redistribution_milp(
@@ -549,8 +656,6 @@ def refresh_network_intelligence(db: Session, persist_records: bool = True) -> D
         mv_stock = db.query(ModelVersion).filter(ModelVersion.model_name == "stockout_prediction", ModelVersion.is_active == True).first()
 
         if mv_demand and mv_stock:
-            # Keep recent history clean by replacing latest active snapshot batch while preserving older runs if desired,
-            # or storing fresh records with timestamp
             fc_map = {(d["facility_id"], d["medicine_id"]): d for d in live["demand_forecasts"]}
             pred_objs: List[PredictionRecord] = []
             for sp in live["stockout_predictions"]:
@@ -586,7 +691,6 @@ def refresh_network_intelligence(db: Session, persist_records: bool = True) -> D
                 )
             db.bulk_save_objects(pred_objs)
 
-        # Persist proposed redistribution recommendations & pending transfer proposals (avoid overwriting already approved/rejected ones)
         db.query(TransferProposal).filter(TransferProposal.status == "pending_approval").delete(synchronize_session=False)
         db.query(RedistributionRecommendation).filter(RedistributionRecommendation.status == "proposed").delete(synchronize_session=False)
         db.flush()
@@ -622,7 +726,6 @@ def refresh_network_intelligence(db: Session, persist_records: bool = True) -> D
                 )
             )
 
-        # Refresh recommended (unapproved) procurement items without duplicating approved ones
         db.query(ProcurementRecommendation).filter(ProcurementRecommendation.status == "recommended").delete(synchronize_session=False)
         db.flush()
         for pr in procurement["recommendations"]:

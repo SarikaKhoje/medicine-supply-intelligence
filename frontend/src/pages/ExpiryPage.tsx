@@ -58,14 +58,14 @@ export const ExpiryPage: React.FC = () => {
           <table className="w-full text-left text-xs">
             <thead>
               <tr className="border-b border-slate-200 text-slate-500">
-                <th className="py-2 pr-2">Facility</th>
-                <th className="py-2 pr-2">Medicine</th>
-                <th className="py-2 pr-2">Batch #</th>
-                <th className="py-2 pr-2">Stock</th>
-                <th className="py-2 pr-2">Remaining</th>
-                <th className="py-2 pr-2">Unconsumed Risk</th>
-                <th className="py-2 pr-2">Wastage Value</th>
-                <th className="py-2">FEFO Action</th>
+                <th scope="col" className="py-2 pr-2">Facility</th>
+                <th scope="col" className="py-2 pr-2">Medicine</th>
+                <th scope="col" className="py-2 pr-2">Batch #</th>
+                <th scope="col" className="py-2 pr-2">Stock</th>
+                <th scope="col" className="py-2 pr-2">Remaining</th>
+                <th scope="col" className="py-2 pr-2">Unconsumed Risk</th>
+                <th scope="col" className="py-2 pr-2">Wastage Value</th>
+                <th scope="col" className="py-2">FEFO Action</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">

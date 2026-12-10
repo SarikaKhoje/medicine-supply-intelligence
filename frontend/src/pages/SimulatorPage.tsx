@@ -125,44 +125,57 @@ export const SimulatorPage: React.FC = () => {
 
         <div className="grid md:grid-cols-5 gap-4 text-xs">
           <div className="md:col-span-2">
-            <label className="font-semibold text-slate-700">Scenario Name</label>
+            <label htmlFor="sim-name" className="font-semibold text-slate-700">Scenario Name</label>
             <input
+              id="sim-name"
               value={name}
               onChange={(e) => setName(e.target.value)}
               className="mt-1 w-full px-3 py-2 border rounded-lg"
             />
           </div>
           <div>
-            <label className="font-semibold text-slate-700">Demand Multiplier ({demandMult.toFixed(2)}x)</label>
+            <label htmlFor="sim-demand" className="font-semibold text-slate-700">
+              Demand Multiplier ({demandMult.toFixed(2)}x)
+            </label>
             <input
+              id="sim-demand"
               type="range"
               min="1.0"
               max="2.2"
               step="0.1"
+              aria-valuetext={`${demandMult.toFixed(2)}x demand`}
               value={demandMult}
               onChange={(e) => setDemandMult(Number(e.target.value))}
               className="mt-2 w-full"
             />
           </div>
           <div>
-            <label className="font-semibold text-slate-700">Supplier Delay (+{delayDays} days)</label>
+            <label htmlFor="sim-delay" className="font-semibold text-slate-700">
+              Supplier Delay (+{delayDays} days)
+            </label>
             <input
+              id="sim-delay"
               type="range"
               min="0"
               max="14"
               step="1"
+              aria-valuetext={`${delayDays} days supplier delay`}
               value={delayDays}
               onChange={(e) => setDelayDays(Number(e.target.value))}
               className="mt-2 w-full"
             />
           </div>
           <div>
-            <label className="font-semibold text-slate-700">Stock Depletion ({depletionPct}%)</label>
+            <label htmlFor="sim-depletion" className="font-semibold text-slate-700">
+              Stock Depletion ({depletionPct}%)
+            </label>
             <input
+              id="sim-depletion"
               type="range"
               min="0"
               max="50"
               step="5"
+              aria-valuetext={`${depletionPct}% stock depletion`}
               value={depletionPct}
               onChange={(e) => setDepletionPct(Number(e.target.value))}
               className="mt-2 w-full"
@@ -171,13 +184,17 @@ export const SimulatorPage: React.FC = () => {
         </div>
 
         <div className="flex items-center justify-between pt-2">
-          <div className="text-xs text-slate-500">
-            Transport Disruption: <span className="font-semibold text-navy-900">{transportPct}%</span> capacity reduction
+          <div className="text-xs text-slate-600">
+            <label htmlFor="sim-transport">
+              Transport Disruption: <span className="font-semibold text-navy-900">{transportPct}%</span> capacity reduction
+            </label>
             <input
+              id="sim-transport"
               type="range"
               min="0"
               max="60"
               step="10"
+              aria-valuetext={`${transportPct}% transport disruption`}
               value={transportPct}
               onChange={(e) => setTransportPct(Number(e.target.value))}
               className="ml-3 align-middle"
@@ -280,12 +297,12 @@ export const SimulatorPage: React.FC = () => {
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
               <thead>
-                <tr className="border-b border-slate-200 text-slate-500">
-                  <th className="py-2">Scenario</th>
-                  <th className="py-2">Demand</th>
-                  <th className="py-2">Delay</th>
-                  <th className="py-2">Resilience Shift</th>
-                  <th className="py-2">Timestamp</th>
+                <tr className="border-b border-slate-200 text-slate-600">
+                  <th scope="col" className="py-2">Scenario</th>
+                  <th scope="col" className="py-2">Demand</th>
+                  <th scope="col" className="py-2">Delay</th>
+                  <th scope="col" className="py-2">Resilience Shift</th>
+                  <th scope="col" className="py-2">Timestamp</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">

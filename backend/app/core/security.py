@@ -1,4 +1,5 @@
 from datetime import datetime, timedelta, timezone
+import threading
 from typing import Any, Dict, Optional
 import uuid
 
@@ -53,3 +54,39 @@ def decode_access_token(token: str) -> Dict[str, Any]:
         settings.JWT_SECRET_KEY,
         algorithms=[settings.JWT_ALGORITHM],
     )
+
+
+class TokenRevocationStore:
+    """Thread-safe in-memory JWT revocation list keyed by jti until token expiry."""
+
+    def __init__(self) -> None:
+        self._revoked: Dict[str, int] = {}
+        self._lock = threading.Lock()
+
+    def revoke(self, jti: str, exp_ts: int) -> None:
+        if not jti:
+            return
+        now_ts = int(datetime.now(timezone.utc).timestamp())
+        with self._lock:
+            self._prune_locked(now_ts)
+            self._revoked[jti] = exp_ts
+
+    def is_revoked(self, jti: str) -> bool:
+        if not jti:
+            return False
+        now_ts = int(datetime.now(timezone.utc).timestamp())
+        with self._lock:
+            self._prune_locked(now_ts)
+            return jti in self._revoked
+
+    def _prune_locked(self, now_ts: int) -> None:
+        expired = [k for k, exp in self._revoked.items() if exp <= now_ts]
+        for k in expired:
+            del self._revoked[k]
+
+    def reset(self) -> None:
+        with self._lock:
+            self._revoked.clear()
+
+
+token_revocation_store = TokenRevocationStore()

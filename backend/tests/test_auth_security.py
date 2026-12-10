@@ -1,3 +1,7 @@
+import pytest
+
+from app.core.config import Settings
+from app.core.rate_limit import rate_limiter
 from tests.conftest import login_token
 
 
@@ -8,6 +12,38 @@ def test_login_and_me_profile(client):
     data = res.json()
     assert data["role"] == "System Administrator"
     assert data["permissions"]["cross_facility"] is True
+
+
+def test_logout_revokes_jwt_server_side(client):
+    token = login_token(client, "admin@medisync.ai", "Admin@1234")
+    headers = {"Authorization": f"Bearer {token}"}
+    assert client.get("/api/auth/me", headers=headers).status_code == 200
+    assert client.post("/api/auth/logout", headers=headers).status_code == 200
+    # Reusing token after logout must be rejected with 401
+    revoked_res = client.get("/api/auth/me", headers=headers)
+    assert revoked_res.status_code == 401
+
+
+def test_production_secret_validation_blocks_default_key():
+    prod_bad = Settings(ENVIRONMENT="production")
+    with pytest.raises(RuntimeError):
+        prod_bad.validate_production_secrets()
+
+    prod_good = Settings(
+        ENVIRONMENT="production",
+        JWT_SECRET_KEY="a-strong-random-production-secret-key-at-least-48-chars-long",
+    )
+    prod_good.validate_production_secrets()
+
+
+def test_rate_limiter_enforces_429_and_retry_after(client):
+    rate_limiter.reset()
+    for _ in range(20):
+        rate_limiter.check("auth:test-ip", limit=20, window_seconds=60)
+    with pytest.raises(Exception) as exc_info:
+        rate_limiter.check("auth:test-ip", limit=20, window_seconds=60)
+    assert exc_info.value.status_code == 429
+    assert "Retry-After" in exc_info.value.headers
 
 
 def test_invalid_login_rejected(client):

@@ -147,7 +147,14 @@ export const DashboardPage: React.FC = () => {
                   </span>
                   <span className="font-semibold text-navy-900">{comp.score}%</span>
                 </div>
-                <div className="h-2 bg-slate-100 rounded-full overflow-hidden">
+                <div
+                  role="progressbar"
+                  aria-label={`${comp.factor} score`}
+                  aria-valuenow={Math.round(comp.score)}
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                  className="h-2 bg-slate-100 rounded-full overflow-hidden"
+                >
                   <div className="h-full bg-teal-600 rounded-full" style={{ width: `${comp.score}%` }} />
                 </div>
                 <p className="text-[11px] text-slate-500 mt-0.5">{comp.detail}</p>
@@ -207,12 +214,12 @@ export const DashboardPage: React.FC = () => {
             <table className="w-full text-left text-xs">
               <thead>
                 <tr className="border-b border-slate-200 text-slate-500">
-                  <th className="py-2 pr-2">Facility</th>
-                  <th className="py-2 pr-2">Medicine</th>
-                  <th className="py-2 pr-2">Stock</th>
-                  <th className="py-2 pr-2">Cover</th>
-                  <th className="py-2 pr-2">Risk</th>
-                  <th className="py-2 text-right">Explain</th>
+                  <th scope="col" className="py-2 pr-2">Facility</th>
+                  <th scope="col" className="py-2 pr-2">Medicine</th>
+                  <th scope="col" className="py-2 pr-2">Stock</th>
+                  <th scope="col" className="py-2 pr-2">Cover</th>
+                  <th scope="col" className="py-2 pr-2">Risk</th>
+                  <th scope="col" className="py-2 text-right">Explain</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -227,8 +234,10 @@ export const DashboardPage: React.FC = () => {
                     </td>
                     <td className="py-2.5 text-right">
                       <button
+                        type="button"
                         onClick={() => setSelectedPred(p)}
-                        className="px-2 py-1 rounded bg-teal-50 text-teal-700 hover:bg-teal-100 font-semibold"
+                        aria-label={`Inspect SHAP explanation for ${p.medicine_name} at ${p.facility_name}`}
+                        className="px-2 py-1 rounded bg-teal-50 text-teal-800 hover:bg-teal-100 font-semibold"
                       >
                         SHAP
                       </button>

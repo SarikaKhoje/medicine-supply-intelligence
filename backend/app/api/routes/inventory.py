@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 from app.api.deps import get_current_user, require_permission, resolve_facility_scope
 from app.core.rate_limit import get_client_ip
 from app.db.session import get_db
+from app.ml.pipeline import invalidate_prediction_cache
 from app.models.domain import (
     Facility,
     Inventory,
@@ -246,6 +247,7 @@ def adjust_or_receive_inventory(
     )
     db.commit()
     db.refresh(inv)
+    invalidate_prediction_cache()
 
     log_audit_event(
         db,

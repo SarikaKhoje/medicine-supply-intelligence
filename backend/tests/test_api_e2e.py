@@ -68,3 +68,49 @@ def test_competition_demo_workflow_e2e(client):
     pdf_res = client.get("/api/reports/export/pdf", headers=headers)
     assert pdf_res.status_code == 200
     assert pdf_res.content[:4] == b"%PDF"
+
+
+def test_negative_boundary_validation_and_conflict_handling(client):
+    token = login_token(client, "admin@medisync.ai", "Admin@1234")
+    headers = {"Authorization": f"Bearer {token}"}
+
+    # 1. Duplicate facility code returns 409 Conflict
+    dup = client.post(
+        "/api/facilities",
+        headers=headers,
+        json={
+            "code": "FAC-MUM-01",
+            "name": "Duplicate Test Hospital",
+            "facility_type": "District General Hospital",
+            "city": "Mumbai",
+            "state": "Maharashtra",
+            "latitude": 19.0,
+            "longitude": 72.8,
+            "bed_capacity": 100,
+            "storage_capacity_units": 50000,
+        },
+    )
+    assert dup.status_code == 409
+
+    # 2. Negative inventory deduction exceeding balance returns 400 Bad Request
+    neg = client.post(
+        "/api/inventory",
+        headers=headers,
+        json={
+            "facility_id": 1,
+            "medicine_id": 1,
+            "batch_number": "NON-EXISTENT-BCH",
+            "expiry_date": "2027-01-01",
+            "quantity_delta": -10,
+            "movement_type": "consumption",
+        },
+    )
+    assert neg.status_code == 400
+
+    # 3. Invalid simulation multiplier returns 422 Validation Error
+    bad_sim = client.post(
+        "/api/simulations/run",
+        headers=headers,
+        json={"name": "Invalid", "demand_multiplier": 99.0},
+    )
+    assert bad_sim.status_code == 422

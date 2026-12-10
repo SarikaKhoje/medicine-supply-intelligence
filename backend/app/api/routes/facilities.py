@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 from app.api.deps import get_current_user, require_permission, resolve_facility_scope
 from app.core.rate_limit import get_client_ip
 from app.db.session import get_db
-from app.ml.pipeline import compute_live_predictions
+from app.ml.pipeline import compute_live_predictions, invalidate_prediction_cache
 from app.models.domain import Facility, Inventory, Medicine, MedicineBatch, User
 from app.schemas.schemas import FacilityCreate, FacilityUpdate
 from app.services.audit import log_audit_event
@@ -116,6 +116,7 @@ def create_facility(
     db.add(fac)
     db.commit()
     db.refresh(fac)
+    invalidate_prediction_cache()
 
     log_audit_event(
         db,

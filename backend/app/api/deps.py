@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session, joinedload
 
 from app.core.config import get_settings
 from app.core.rate_limit import get_client_ip, rate_limiter
-from app.core.security import decode_access_token
+from app.core.security import decode_access_token, token_revocation_store
 from app.db.session import get_db
 from app.models.domain import User
 
@@ -42,6 +42,13 @@ def get_current_user(
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid authentication token.",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
+    if token_revocation_store.is_revoked(str(payload.get("jti", ""))):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Session token has been revoked. Please log in again.",
             headers={"WWW-Authenticate": "Bearer"},
         )
 

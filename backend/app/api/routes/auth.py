@@ -1,12 +1,13 @@
 from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi.security import HTTPAuthorizationCredentials
 from sqlalchemy.orm import Session, joinedload
 
-from app.api.deps import get_current_user
+from app.api.deps import bearer_scheme, get_current_user
 from app.core.config import get_settings
 from app.core.rate_limit import get_client_ip, rate_limiter
-from app.core.security import create_access_token, verify_password
+from app.core.security import create_access_token, decode_access_token, token_revocation_store, verify_password
 from app.db.session import get_db
 from app.models.domain import User
 from app.schemas.schemas import LoginRequest, TokenResponse, UserProfile
@@ -85,9 +86,16 @@ def get_me(current_user: User = Depends(get_current_user)):
 @router.post("/logout")
 def logout(
     request: Request,
+    credentials: HTTPAuthorizationCredentials = Depends(bearer_scheme),
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
+    if credentials and credentials.credentials:
+        try:
+            payload = decode_access_token(credentials.credentials)
+            token_revocation_store.revoke(str(payload.get("jti", "")), int(payload.get("exp", 0)))
+        except Exception:
+            pass
     log_audit_event(
         db,
         action="AUTH_LOGOUT",

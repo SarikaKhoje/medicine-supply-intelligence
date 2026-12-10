@@ -207,6 +207,7 @@ export const PredictionsPage: React.FC = () => {
           </div>
           <div className="flex gap-2">
             <select
+              aria-label="Filter forecast by facility"
               value={selectedFac}
               onChange={(e) => setSelectedFac(Number(e.target.value))}
               className="px-3 py-1.5 border border-slate-300 rounded-lg text-xs"
@@ -218,6 +219,7 @@ export const PredictionsPage: React.FC = () => {
               ))}
             </select>
             <select
+              aria-label="Filter forecast by medicine"
               value={selectedMed}
               onChange={(e) => setSelectedMed(Number(e.target.value))}
               className="px-3 py-1.5 border border-slate-300 rounded-lg text-xs"
@@ -254,14 +256,14 @@ export const PredictionsPage: React.FC = () => {
           <table className="w-full text-left text-xs">
             <thead>
               <tr className="border-b border-slate-200 text-slate-500">
-                <th className="py-2 pr-2">Facility</th>
-                <th className="py-2 pr-2">Medicine</th>
-                <th className="py-2 pr-2">Stock</th>
-                <th className="py-2 pr-2">7d Forecast</th>
-                <th className="py-2 pr-2">Days Cover</th>
-                <th className="py-2 pr-2">Stockout Prob</th>
-                <th className="py-2 pr-2">Risk</th>
-                <th className="py-2 text-right">SHAP</th>
+                <th scope="col" className="py-2 pr-2">Facility</th>
+                <th scope="col" className="py-2 pr-2">Medicine</th>
+                <th scope="col" className="py-2 pr-2">Stock</th>
+                <th scope="col" className="py-2 pr-2">7d Forecast</th>
+                <th scope="col" className="py-2 pr-2">Days Cover</th>
+                <th scope="col" className="py-2 pr-2">Stockout Prob</th>
+                <th scope="col" className="py-2 pr-2">Risk</th>
+                <th scope="col" className="py-2 text-right">SHAP</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
@@ -278,10 +280,12 @@ export const PredictionsPage: React.FC = () => {
                   </td>
                   <td className="py-2.5 text-right">
                     <button
+                      type="button"
                       onClick={() => setSelectedShap(p)}
-                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-teal-50 text-teal-700 hover:bg-teal-100 font-semibold"
+                      aria-label={`Explain SHAP risk drivers for ${p.medicine_name} at ${p.facility_name}`}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-teal-50 text-teal-800 hover:bg-teal-100 font-semibold"
                     >
-                      <BrainCircuit className="w-3.5 h-3.5" /> Explain
+                      <BrainCircuit className="w-3.5 h-3.5" aria-hidden="true" /> Explain
                     </button>
                   </td>
                 </tr>

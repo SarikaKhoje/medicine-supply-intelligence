@@ -73,15 +73,18 @@ export const RedistributionPage: React.FC = () => {
       </div>
 
       {banner && (
-        <div className="p-3 rounded-lg bg-teal-50 border border-teal-200 text-teal-900 text-xs font-medium">
+        <div role="status" aria-live="polite" className="p-3 rounded-lg bg-teal-50 border border-teal-200 text-teal-900 text-xs font-medium">
           {banner}
         </div>
       )}
 
-      <div className="flex gap-2">
+      <div role="tablist" aria-label="Filter transfer status" className="flex gap-2">
         {["all", "proposed", "approved", "rejected"].map((st) => (
           <button
             key={st}
+            type="button"
+            role="tab"
+            aria-selected={filterStatus === st}
             onClick={() => setFilterStatus(st)}
             className={`px-3 py-1.5 rounded-lg text-xs font-semibold capitalize border ${
               filterStatus === st ? "bg-navy-900 text-white border-navy-900" : "bg-white text-slate-600 border-slate-200"

@@ -52,6 +52,15 @@ export const InventoryPage: React.FC = () => {
     });
   }, []);
 
+  useEffect(() => {
+    if (!showAdjust) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setShowAdjust(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [showAdjust]);
+
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();
     setPage(1);
@@ -84,33 +93,37 @@ export const InventoryPage: React.FC = () => {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold text-navy-900">Medicine Inventory & Batches</h1>
-          <p className="text-sm text-slate-500">
+          <p className="text-sm text-slate-600">
             Batch-level stock balances, expiry horizons, supplier traceability, and audit movements.
           </p>
         </div>
         {canManage && (
           <button
+            type="button"
             onClick={() => setShowAdjust(true)}
             className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-teal-600 hover:bg-teal-700 text-white text-xs font-semibold"
           >
-            <Plus className="w-4 h-4" /> Record Stock Movement
+            <Plus className="w-4 h-4" aria-hidden="true" /> Record Stock Movement
           </button>
         )}
       </div>
 
       {msg && (
-        <div className="p-3 rounded-lg bg-teal-50 border border-teal-200 text-teal-800 text-xs font-medium">
+        <div role="status" aria-live="polite" className="p-3 rounded-lg bg-teal-50 border border-teal-200 text-teal-900 text-xs font-medium">
           {msg}
         </div>
       )}
 
-      <div className="flex gap-2 border-b border-slate-200">
+      <div role="tablist" aria-label="Inventory Views" className="flex gap-2 border-b border-slate-200">
         {(["batches", "catalogue", "movements"] as const).map((t) => (
           <button
             key={t}
+            type="button"
+            role="tab"
+            aria-selected={tab === t}
             onClick={() => setTab(t)}
             className={`px-4 py-2 text-xs font-semibold border-b-2 capitalize transition-colors ${
-              tab === t ? "border-teal-600 text-teal-700" : "border-transparent text-slate-500 hover:text-navy-900"
+              tab === t ? "border-teal-600 text-teal-800" : "border-transparent text-slate-600 hover:text-navy-900"
             }`}
           >
             {t === "batches" ? "Batch Inventory" : t === "catalogue" ? "Medicine Catalogue (32)" : "Stock Movement Log"}
@@ -122,8 +135,9 @@ export const InventoryPage: React.FC = () => {
         <div className="card-panel p-5 space-y-4">
           <form onSubmit={handleSearch} className="flex flex-wrap gap-3">
             <div className="relative flex-1 min-w-[220px]">
-              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
+              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" aria-hidden="true" />
               <input
+                aria-label="Search medicine, SKU, batch, or facility"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Search medicine, SKU, batch, or facility..."
@@ -131,6 +145,7 @@ export const InventoryPage: React.FC = () => {
               />
             </div>
             <select
+              aria-label="Filter by therapeutic category"
               value={category}
               onChange={(e) => setCategory(e.target.value)}
               className="px-3 py-2 border border-slate-300 rounded-lg text-xs"
@@ -153,15 +168,15 @@ export const InventoryPage: React.FC = () => {
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
               <thead>
-                <tr className="border-b border-slate-200 text-slate-500">
-                  <th className="py-2 pr-2">Facility</th>
-                  <th className="py-2 pr-2">Medicine</th>
-                  <th className="py-2 pr-2">Category</th>
-                  <th className="py-2 pr-2">Batch #</th>
-                  <th className="py-2 pr-2">On Hand</th>
-                  <th className="py-2 pr-2">Safety</th>
-                  <th className="py-2 pr-2">Expiry</th>
-                  <th className="py-2">Status</th>
+                <tr className="border-b border-slate-200 text-slate-600">
+                  <th scope="col" className="py-2 pr-2">Facility</th>
+                  <th scope="col" className="py-2 pr-2">Medicine</th>
+                  <th scope="col" className="py-2 pr-2">Category</th>
+                  <th scope="col" className="py-2 pr-2">Batch #</th>
+                  <th scope="col" className="py-2 pr-2">On Hand</th>
+                  <th scope="col" className="py-2 pr-2">Safety</th>
+                  <th scope="col" className="py-2 pr-2">Expiry</th>
+                  <th scope="col" className="py-2">Status</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -170,12 +185,12 @@ export const InventoryPage: React.FC = () => {
                     <td className="py-2.5 pr-2 font-medium text-navy-900">{it.facility_name}</td>
                     <td className="py-2.5 pr-2">
                       <div className="font-medium">{it.medicine_name}</div>
-                      <div className="text-[11px] text-slate-400">{it.medicine_sku}</div>
+                      <div className="text-[11px] text-slate-500">{it.medicine_sku}</div>
                     </td>
                     <td className="py-2.5 pr-2">{it.category}</td>
                     <td className="py-2.5 pr-2 font-mono text-[11px]">{it.batch_number}</td>
                     <td className="py-2.5 pr-2 font-semibold">{it.quantity_on_hand}</td>
-                    <td className="py-2.5 pr-2 text-slate-500">{it.safety_stock}</td>
+                    <td className="py-2.5 pr-2 text-slate-600">{it.safety_stock}</td>
                     <td className="py-2.5 pr-2">
                       {it.expiry_date} ({it.remaining_days}d)
                     </td>
@@ -204,6 +219,7 @@ export const InventoryPage: React.FC = () => {
             </span>
             <div className="flex gap-2">
               <button
+                type="button"
                 disabled={page <= 1}
                 onClick={() => {
                   const next = page - 1;
@@ -215,6 +231,7 @@ export const InventoryPage: React.FC = () => {
                 Previous
               </button>
               <button
+                type="button"
                 disabled={page >= totalPages}
                 onClick={() => {
                   const next = page + 1;
@@ -234,14 +251,14 @@ export const InventoryPage: React.FC = () => {
         <div className="card-panel p-5 overflow-x-auto">
           <table className="w-full text-left text-xs">
             <thead>
-              <tr className="border-b border-slate-200 text-slate-500">
-                <th className="py-2">SKU</th>
-                <th className="py-2">Medicine Name</th>
-                <th className="py-2">Category</th>
-                <th className="py-2">Unit Cost</th>
-                <th className="py-2">Storage</th>
-                <th className="py-2">MOQ</th>
-                <th className="py-2">Primary Supplier</th>
+              <tr className="border-b border-slate-200 text-slate-600">
+                <th scope="col" className="py-2">SKU</th>
+                <th scope="col" className="py-2">Medicine Name</th>
+                <th scope="col" className="py-2">Category</th>
+                <th scope="col" className="py-2">Unit Cost</th>
+                <th scope="col" className="py-2">Storage</th>
+                <th scope="col" className="py-2">MOQ</th>
+                <th scope="col" className="py-2">Primary Supplier</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
@@ -249,7 +266,7 @@ export const InventoryPage: React.FC = () => {
                 <tr key={m.id}>
                   <td className="py-2 font-mono">{m.sku}</td>
                   <td className="py-2 font-medium text-navy-900">
-                    {m.name} {m.is_critical && <span className="ml-1 text-[10px] px-1.5 py-0.5 rounded bg-rose-50 text-rose-700">Critical</span>}
+                    {m.name} {m.is_critical && <span className="ml-1 text-[10px] px-1.5 py-0.5 rounded bg-rose-50 text-rose-800">Critical</span>}
                   </td>
                   <td className="py-2">{m.category}</td>
                   <td className="py-2">${m.unit_cost.toFixed(2)}</td>
@@ -269,28 +286,28 @@ export const InventoryPage: React.FC = () => {
         <div className="card-panel p-5 overflow-x-auto">
           <table className="w-full text-left text-xs">
             <thead>
-              <tr className="border-b border-slate-200 text-slate-500">
-                <th className="py-2">Timestamp</th>
-                <th className="py-2">Facility</th>
-                <th className="py-2">Medicine</th>
-                <th className="py-2">Type</th>
-                <th className="py-2">Delta</th>
-                <th className="py-2">Reference</th>
-                <th className="py-2">Notes</th>
+              <tr className="border-b border-slate-200 text-slate-600">
+                <th scope="col" className="py-2">Timestamp</th>
+                <th scope="col" className="py-2">Facility</th>
+                <th scope="col" className="py-2">Medicine</th>
+                <th scope="col" className="py-2">Type</th>
+                <th scope="col" className="py-2">Delta</th>
+                <th scope="col" className="py-2">Reference</th>
+                <th scope="col" className="py-2">Notes</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
               {movements.map((mv) => (
                 <tr key={mv.id}>
-                  <td className="py-2 text-slate-500">{new Date(mv.created_at).toLocaleString()}</td>
+                  <td className="py-2 text-slate-600">{new Date(mv.created_at).toLocaleString()}</td>
                   <td className="py-2 font-medium">{mv.facility_name}</td>
                   <td className="py-2">{mv.medicine_name}</td>
                   <td className="py-2 capitalize">{mv.movement_type.replace("_", " ")}</td>
-                  <td className={`py-2 font-semibold ${mv.quantity_delta >= 0 ? "text-emerald-600" : "text-rose-600"}`}>
+                  <td className={`py-2 font-semibold ${mv.quantity_delta >= 0 ? "text-emerald-700" : "text-rose-700"}`}>
                     {mv.quantity_delta >= 0 ? `+${mv.quantity_delta}` : mv.quantity_delta}
                   </td>
                   <td className="py-2 font-mono text-[11px]">{mv.reference_id}</td>
-                  <td className="py-2 text-slate-500">{mv.notes}</td>
+                  <td className="py-2 text-slate-600">{mv.notes}</td>
                 </tr>
               ))}
             </tbody>
@@ -299,18 +316,34 @@ export const InventoryPage: React.FC = () => {
       )}
 
       {showAdjust && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="adjust-stock-title"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setShowAdjust(false);
+          }}
+        >
           <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl">
             <div className="flex items-center justify-between mb-4">
-              <h3 className="text-base font-bold text-navy-900">Record Stock Receipt / Adjustment</h3>
-              <button onClick={() => setShowAdjust(false)}>
-                <X className="w-5 h-5 text-slate-400" />
+              <h3 id="adjust-stock-title" className="text-base font-bold text-navy-900">
+                Record Stock Receipt / Adjustment
+              </h3>
+              <button
+                type="button"
+                onClick={() => setShowAdjust(false)}
+                aria-label="Close stock adjustment dialog"
+                className="p-1 rounded text-slate-500 hover:text-slate-800"
+              >
+                <X className="w-5 h-5" aria-hidden="true" />
               </button>
             </div>
             <form onSubmit={submitAdjustment} className="space-y-3 text-xs">
               <div>
-                <label className="font-semibold text-slate-700">Facility</label>
+                <label htmlFor="adj-facility" className="font-semibold text-slate-700">Facility</label>
                 <select
+                  id="adj-facility"
                   value={adjustForm.facility_id}
                   onChange={(e) => setAdjustForm({ ...adjustForm, facility_id: Number(e.target.value) })}
                   className="mt-1 w-full px-3 py-2 border rounded-lg"
@@ -323,8 +356,9 @@ export const InventoryPage: React.FC = () => {
                 </select>
               </div>
               <div>
-                <label className="font-semibold text-slate-700">Medicine</label>
+                <label htmlFor="adj-medicine" className="font-semibold text-slate-700">Medicine</label>
                 <select
+                  id="adj-medicine"
                   value={adjustForm.medicine_id}
                   onChange={(e) => setAdjustForm({ ...adjustForm, medicine_id: Number(e.target.value) })}
                   className="mt-1 w-full px-3 py-2 border rounded-lg"
@@ -338,16 +372,18 @@ export const InventoryPage: React.FC = () => {
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="font-semibold text-slate-700">Batch Number</label>
+                  <label htmlFor="adj-batch" className="font-semibold text-slate-700">Batch Number</label>
                   <input
+                    id="adj-batch"
                     value={adjustForm.batch_number}
                     onChange={(e) => setAdjustForm({ ...adjustForm, batch_number: e.target.value })}
                     className="mt-1 w-full px-3 py-2 border rounded-lg"
                   />
                 </div>
                 <div>
-                  <label className="font-semibold text-slate-700">Expiry Date</label>
+                  <label htmlFor="adj-expiry" className="font-semibold text-slate-700">Expiry Date</label>
                   <input
+                    id="adj-expiry"
                     type="date"
                     value={adjustForm.expiry_date}
                     onChange={(e) => setAdjustForm({ ...adjustForm, expiry_date: e.target.value })}
@@ -357,8 +393,9 @@ export const InventoryPage: React.FC = () => {
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="font-semibold text-slate-700">Movement Type</label>
+                  <label htmlFor="adj-type" className="font-semibold text-slate-700">Movement Type</label>
                   <select
+                    id="adj-type"
                     value={adjustForm.movement_type}
                     onChange={(e) => setAdjustForm({ ...adjustForm, movement_type: e.target.value })}
                     className="mt-1 w-full px-3 py-2 border rounded-lg"
@@ -369,8 +406,9 @@ export const InventoryPage: React.FC = () => {
                   </select>
                 </div>
                 <div>
-                  <label className="font-semibold text-slate-700">Quantity Delta</label>
+                  <label htmlFor="adj-qty" className="font-semibold text-slate-700">Quantity Delta</label>
                   <input
+                    id="adj-qty"
                     type="number"
                     value={adjustForm.quantity_delta}
                     onChange={(e) => setAdjustForm({ ...adjustForm, quantity_delta: Number(e.target.value) })}
@@ -379,8 +417,9 @@ export const InventoryPage: React.FC = () => {
                 </div>
               </div>
               <div>
-                <label className="font-semibold text-slate-700">Notes</label>
+                <label htmlFor="adj-notes" className="font-semibold text-slate-700">Notes</label>
                 <input
+                  id="adj-notes"
                   value={adjustForm.notes}
                   onChange={(e) => setAdjustForm({ ...adjustForm, notes: e.target.value })}
                   className="mt-1 w-full px-3 py-2 border rounded-lg"
