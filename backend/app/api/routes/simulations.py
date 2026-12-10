@@ -22,6 +22,7 @@ def run_simulation(
     current_user: User = Depends(require_permission("run_simulations")),
     db: Session = Depends(get_db),
 ):
+    """Execute live what-if disruption recalculation across ML, MILP, and resilience metrics."""
     scoped_facility_id = resolve_facility_scope(payload.facility_id, current_user)
     result = run_whatif_simulation(
         db=db,
@@ -53,6 +54,7 @@ def get_simulation_history(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
+    """Return facility-scoped simulation run history."""
     perms = current_user.role.permissions_json if current_user.role else {}
     q = db.query(SimulationScenario).order_by(SimulationScenario.created_at.desc())
     if not perms.get("cross_facility", False):
@@ -86,6 +88,7 @@ def query_ai_assistant(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
+    """Answer natural-language supply-chain queries strictly from live DB and ML outputs."""
     scoped_facility_id = resolve_facility_scope(payload.facility_id, current_user)
     return answer_grounded_query(
         db=db,

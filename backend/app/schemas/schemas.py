@@ -18,6 +18,7 @@ class RegisterRequest(BaseModel):
     @field_validator("password")
     @classmethod
     def check_password_strength(cls, v: str) -> str:
+        """Enforce uppercase, lowercase, and numeric complexity on passwords."""
         if not any(c.isupper() for c in v) or not any(c.islower() for c in v) or not any(c.isdigit() for c in v):
             raise ValueError("Password must include uppercase, lowercase, and a digit.")
         return v
@@ -93,6 +94,7 @@ class InventoryAdjustCreate(BaseModel):
     @field_validator("quantity_delta")
     @classmethod
     def check_nonzero(cls, v: int) -> int:
+        """Reject zero-quantity inventory adjustments."""
         if v == 0:
             raise ValueError("quantity_delta must be non-zero")
         return v

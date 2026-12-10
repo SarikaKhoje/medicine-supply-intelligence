@@ -1,12 +1,13 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Plus, UserCheck, UserX, X } from "lucide-react";
-import { api } from "../api/client";
+import { api, extractApiError } from "../api/client";
 import { useAccessibleModal } from "../hooks/useAccessibleModal";
+import { FacilitySummary, ManagedUser } from "../types";
 import { RiskBadge } from "../components/RiskBadge";
 
 export const UsersPage: React.FC = () => {
-  const [users, setUsers] = useState<any[]>([]);
-  const [facilities, setFacilities] = useState<any[]>([]);
+  const [users, setUsers] = useState<ManagedUser[]>([]);
+  const [facilities, setFacilities] = useState<Pick<FacilitySummary, "id" | "code" | "name" | "city">[]>([]);
   const [showModal, setShowModal] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
@@ -45,19 +46,19 @@ export const UsersPage: React.FC = () => {
       setForm({ full_name: "", email: "", password: "", role_name: "Inventory Manager", facility_id: 1 });
       setMsg("User account created and stored in database.");
       await loadData();
-    } catch (error: any) {
-      setErr(error.response?.data?.detail || "Unable to create user.");
+    } catch (error: unknown) {
+      setErr(extractApiError(error, "Unable to create user."));
     }
   };
 
-  const toggleActive = async (u: any) => {
+  const toggleActive = async (u: ManagedUser) => {
     setMsg(null);
     try {
       await api.patch(`/api/users/${u.id}`, { is_active: !u.is_active });
       setMsg(`Updated status for ${u.email}.`);
       await loadData();
-    } catch (error: any) {
-      setMsg(error.response?.data?.detail || "Unable to update user status.");
+    } catch (error: unknown) {
+      setMsg(extractApiError(error, "Unable to update user status."));
     }
   };
 

@@ -49,6 +49,7 @@ def get_dashboard_report(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
+    """Aggregate KPIs, resilience score, risk charts, expiry alerts, and transfer proposals."""
     scoped_facility_id = resolve_facility_scope(facility_id, current_user)
     cached = get_cached_dashboard(scoped_facility_id)
     if cached is not None:
@@ -155,6 +156,7 @@ def get_inventory_report(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
+    """Return batch-level inventory valuation report scoped to authorized facilities."""
     scoped_facility_id = resolve_facility_scope(facility_id, current_user)
     q = (
         db.query(Facility.name, Medicine.sku, Medicine.name, Medicine.category, MedicineBatch.batch_number, MedicineBatch.expiry_date, Inventory.quantity_on_hand, Inventory.safety_stock)
@@ -188,6 +190,7 @@ def get_stockout_report(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
+    """Return live ML stockout risk report scoped to authorized facilities."""
     scoped_facility_id = resolve_facility_scope(facility_id, current_user)
     live = compute_live_predictions(db, facility_id=scoped_facility_id)
     return {"rows": live["stockout_predictions"]}
@@ -199,6 +202,7 @@ def get_audit_logs(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
+    """Return immutable security and inventory audit logs for authorized reviewers."""
     perms = current_user.role.permissions_json if current_user.role else {}
     if not perms.get("view_audit_logs", False):
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Insufficient permissions for audit logs.")
@@ -232,6 +236,7 @@ def export_report_csv(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
+    """Stream CWE-1236 sanitized CSV reports for stockout, inventory, expiry, or procurement."""
     scoped_facility_id = resolve_facility_scope(facility_id, current_user)
     buf = io.StringIO()
     writer = csv.writer(buf)
@@ -275,6 +280,7 @@ def export_executive_pdf(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
+    """Generate and stream an executive PDF brief with KPIs, alerts, and transfer proposals."""
     scoped_facility_id = resolve_facility_scope(facility_id, current_user)
     dash = get_dashboard_report(facility_id=scoped_facility_id, current_user=current_user, db=db)
     kpis = dash["kpis"]

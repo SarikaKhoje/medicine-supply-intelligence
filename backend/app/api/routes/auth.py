@@ -3,10 +3,12 @@ from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from fastapi.security import HTTPAuthorizationCredentials
+import jwt
 from sqlalchemy.orm import Session, joinedload
 
 from app.api.deps import bearer_scheme, get_current_user
-from app.core.config import get_settings
+from app.core.config import Settings, get_settings
+from app.core.logging_config import logger
 from app.core.rate_limit import get_client_ip, rate_limiter
 from app.core.security import create_access_token, decode_access_token, hash_password, token_revocation_store, verify_password
 from app.db.session import get_db
@@ -31,8 +33,33 @@ def _to_user_profile(user: User) -> UserProfile:
     )
 
 
+def _issue_session_response(user: User, response: Response, settings: Settings) -> TokenResponse:
+    """Create a JWT, attach HttpOnly session cookie, and build the TokenResponse payload."""
+    token = create_access_token(
+        subject=user.email,
+        role=user.role.name if user.role else "Authorized Staff",
+        facility_id=user.facility_id,
+    )
+    is_prod = settings.ENVIRONMENT.lower() == "production"
+    response.set_cookie(
+        key="medisync_access_token",
+        value=token,
+        httponly=True,
+        samesite="none" if is_prod else "lax",
+        secure=is_prod,
+        max_age=settings.ACCESS_TOKEN_EXPIRE_MINUTES * 60,
+        path="/",
+    )
+    return TokenResponse(
+        access_token=token,
+        expires_in_minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES,
+        user=_to_user_profile(user),
+    )
+
+
 @router.post("/login", response_model=TokenResponse)
 def login(payload: LoginRequest, request: Request, response: Response, db: Session = Depends(get_db)):
+    """Authenticate credentials with Argon2id, issue JWT cookie + token, and audit the attempt."""
     settings = get_settings()
     ip = get_client_ip(request)
     rate_limiter.check(f"auth:{ip}", limit=settings.AUTH_RATE_LIMIT_PER_MINUTE, window_seconds=60)
@@ -60,11 +87,6 @@ def login(payload: LoginRequest, request: Request, response: Response, db: Sessi
     user.last_login_at = datetime.now(timezone.utc)
     db.commit()
 
-    token = create_access_token(
-        subject=user.email,
-        role=user.role.name if user.role else "Authorized Staff",
-        facility_id=user.facility_id,
-    )
     log_audit_event(
         db,
         action="AUTH_LOGIN_SUCCESS",
@@ -74,21 +96,7 @@ def login(payload: LoginRequest, request: Request, response: Response, db: Sessi
         facility_id=user.facility_id,
         ip_address=ip,
     )
-    is_prod = settings.ENVIRONMENT.lower() == "production"
-    response.set_cookie(
-        key="medisync_access_token",
-        value=token,
-        httponly=True,
-        samesite="none" if is_prod else "lax",
-        secure=is_prod,
-        max_age=settings.ACCESS_TOKEN_EXPIRE_MINUTES * 60,
-        path="/",
-    )
-    return TokenResponse(
-        access_token=token,
-        expires_in_minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES,
-        user=_to_user_profile(user),
-    )
+    return _issue_session_response(user, response, settings)
 
 
 @router.get("/registration-options")
@@ -146,11 +154,6 @@ def register(payload: RegisterRequest, request: Request, response: Response, db:
         .filter(User.id == user.id)
         .first()
     )
-    token = create_access_token(
-        subject=user.email,
-        role=user.role.name if user.role else "Authorized Staff",
-        facility_id=user.facility_id,
-    )
     log_audit_event(
         db,
         action="AUTH_USER_REGISTERED",
@@ -161,25 +164,12 @@ def register(payload: RegisterRequest, request: Request, response: Response, db:
         ip_address=ip,
         details={"role": "Authorized Staff", "facility_id": fac.id},
     )
-    is_prod = settings.ENVIRONMENT.lower() == "production"
-    response.set_cookie(
-        key="medisync_access_token",
-        value=token,
-        httponly=True,
-        samesite="none" if is_prod else "lax",
-        secure=is_prod,
-        max_age=settings.ACCESS_TOKEN_EXPIRE_MINUTES * 60,
-        path="/",
-    )
-    return TokenResponse(
-        access_token=token,
-        expires_in_minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES,
-        user=_to_user_profile(user),
-    )
+    return _issue_session_response(user, response, settings)
 
 
 @router.get("/me", response_model=UserProfile)
 def get_me(current_user: User = Depends(get_current_user)):
+    """Return the authenticated user's profile, role, and permission flags."""
     return _to_user_profile(current_user)
 
 
@@ -191,6 +181,7 @@ def logout(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
+    """Revoke the current JWT both in-memory and in persistent storage, clearing cookies."""
     raw_token = credentials.credentials if credentials and credentials.credentials else request.cookies.get("medisync_access_token")
     if raw_token:
         try:
@@ -203,8 +194,8 @@ def logout(
                 db.query(RevokedToken).filter(RevokedToken.expires_at <= now_ts).delete(synchronize_session=False)
                 db.add(RevokedToken(jti=jti, expires_at=exp_ts))
                 db.commit()
-        except Exception:
-            pass
+        except (jwt.PyJWTError, ValueError) as exc:
+            logger.warning("Skipping token revocation during logout: %s", exc)
     response.delete_cookie(key="medisync_access_token", path="/")
     log_audit_event(
         db,

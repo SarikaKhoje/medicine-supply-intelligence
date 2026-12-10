@@ -14,6 +14,7 @@ class SlidingWindowRateLimiter:
         self._lock = threading.Lock()
 
     def check(self, key: str, limit: int, window_seconds: int = 60) -> None:
+        """Enforce maximum request count per key within the sliding window."""
         now = time.monotonic()
         cutoff = now - window_seconds
         with self._lock:
@@ -30,6 +31,7 @@ class SlidingWindowRateLimiter:
             dq.append(now)
 
     def reset(self) -> None:
+        """Clear all rate-limit buckets."""
         with self._lock:
             self._buckets.clear()
 
@@ -38,6 +40,7 @@ rate_limiter = SlidingWindowRateLimiter()
 
 
 def get_client_ip(request: Request) -> str:
+    """Resolve client IP from X-Forwarded-For or connection peer host."""
     forwarded = request.headers.get("X-Forwarded-For")
     if forwarded:
         return forwarded.split(",")[0].strip()

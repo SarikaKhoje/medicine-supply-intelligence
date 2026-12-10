@@ -32,6 +32,7 @@ def list_medicines(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
+    """Search and filter the medicine catalogue with primary supplier metadata."""
     q = db.query(Medicine, Supplier).join(Supplier, Supplier.id == Medicine.primary_supplier_id)
     if search:
         pattern = f"%{search.strip()}%"
@@ -78,6 +79,7 @@ def list_suppliers(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
+    """List registered pharmaceutical suppliers."""
     suppliers = db.query(Supplier).order_by(Supplier.id.asc()).all()
     return {"suppliers": suppliers}
 
@@ -93,6 +95,7 @@ def list_inventory(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
+    """Return paginated, facility-scoped batch inventory ordered by FEFO expiry."""
     scoped_facility_id = resolve_facility_scope(facility_id, current_user)
     today = date.today()
 
@@ -174,6 +177,7 @@ def adjust_or_receive_inventory(
     current_user: User = Depends(require_permission("manage_inventory")),
     db: Session = Depends(get_db),
 ):
+    """Record a batch stock receipt, consumption, or adjustment preventing negative balance."""
     scoped_facility_id = resolve_facility_scope(payload.facility_id, current_user)
     fac_id = scoped_facility_id or payload.facility_id
 
@@ -275,6 +279,7 @@ def list_stock_movements(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
+    """Return facility-scoped stock movement ledger history."""
     scoped_facility_id = resolve_facility_scope(facility_id, current_user)
     q = (
         db.query(StockMovement, Facility, Medicine)

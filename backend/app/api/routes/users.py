@@ -31,6 +31,7 @@ def list_users(
     current_user: User = Depends(require_permission("cross_facility")),
     db: Session = Depends(get_db),
 ):
+    """List all user accounts with assigned roles and facility scopes."""
     users = (
         db.query(User)
         .options(joinedload(User.role), joinedload(User.facility))
@@ -47,6 +48,7 @@ def create_user(
     current_user: User = Depends(require_permission("cross_facility")),
     db: Session = Depends(get_db),
 ):
+    """Provision a new role-scoped user account and record an audit log entry."""
     normalized_email = payload.email.lower().strip()
     if db.query(User.id).filter(User.email == normalized_email).first():
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Email already registered.")
@@ -101,6 +103,7 @@ def update_user(
     current_user: User = Depends(require_permission("cross_facility")),
     db: Session = Depends(get_db),
 ):
+    """Update a user's active status, role assignment, or facility scope."""
     user = (
         db.query(User)
         .options(joinedload(User.role), joinedload(User.facility))

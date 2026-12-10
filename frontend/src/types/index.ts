@@ -103,6 +103,172 @@ export interface ExpiryBatchItem {
   fefo_recommendation: string;
 }
 
+export interface CounterfactualSummary {
+  without_intervention?: {
+    unmet_demand_units?: number;
+    expected_expiry_wastage_units?: number;
+    estimated_loss_usd?: number;
+  };
+  with_intervention?: {
+    unmet_demand_units?: number;
+    expected_expiry_wastage_units?: number;
+    transfer_cost_usd?: number;
+  };
+  impact?: {
+    shortage_reduction_units?: number;
+    wastage_reduction_units?: number;
+    estimated_net_financial_savings_usd?: number;
+  };
+  [key: string]: unknown;
+}
+
+export interface FacilitySummary {
+  id: number;
+  code: string;
+  name: string;
+  facility_type?: string;
+  city: string;
+  state: string;
+  bed_capacity: number;
+  storage_capacity_units?: number;
+  total_stock_units: number;
+  active_batches: number;
+  risk_summary?: Record<string, number>;
+}
+
+export interface FacilityDetailResponse {
+  facility: FacilitySummary;
+  stockout_risks: StockoutPrediction[];
+}
+
+export interface MedicineItem {
+  id: number;
+  sku: string;
+  name: string;
+  category: string;
+  unit_cost: number;
+  storage_temp: string;
+  min_order_qty: number;
+  is_critical: boolean;
+  supplier_name?: string;
+  supplier_lead_time_days?: number;
+}
+
+export interface InventoryBatchItem {
+  id: number;
+  facility_id: number;
+  facility_name: string;
+  medicine_id: number;
+  medicine_name: string;
+  medicine_sku: string;
+  category: string;
+  batch_number: string;
+  quantity_on_hand: number;
+  safety_stock: number;
+  expiry_date: string;
+  remaining_days: number;
+}
+
+export interface StockMovementItem {
+  id: number;
+  created_at: string;
+  facility_name: string;
+  medicine_name: string;
+  movement_type: string;
+  quantity_delta: number;
+  reference_id: string;
+  notes: string;
+}
+
+export interface ManagedUser {
+  id: number;
+  full_name: string;
+  email: string;
+  role: string;
+  facility_id?: number | null;
+  facility_name: string | null;
+  is_active: boolean;
+}
+
+export interface PurchaseOrderItem {
+  id: number;
+  po_number: string;
+  facility_name: string;
+  medicine_name: string;
+  supplier_name: string;
+  quantity_ordered: number;
+  total_cost: number;
+  order_date: string;
+  expected_delivery_date: string;
+  status: string;
+}
+
+export interface StockoutTestMetrics {
+  roc_auc: number;
+  recall: number;
+  precision: number;
+  f1_score: number;
+  accuracy: number;
+  confusion_matrix?: number[][];
+}
+
+export interface ModelVersionMetric {
+  id?: number;
+  model_name: string;
+  algorithm: string;
+  version_tag: string;
+  train_rows: number;
+  val_rows: number;
+  test_rows: number;
+  metrics: {
+    selected_model?: string;
+    decision_threshold?: number;
+    test_mae?: number;
+    test_rmse?: number;
+    test_wape?: number;
+    baseline_test_mae?: number;
+    class_imbalance?: {
+      positive_stockout_rate: number;
+    };
+    test_metrics?: StockoutTestMetrics;
+  };
+}
+
+export interface ForecastDailyPoint {
+  date: string;
+  predicted: number;
+  lower_bound: number;
+  upper_bound: number;
+}
+
+export interface HistoricalDemandPoint {
+  date: string;
+  actual_consumed: number;
+}
+
+export interface ForecastPairSummary {
+  facility_id: number;
+  medicine_id: number;
+  forecast_7d: number;
+  forecast_15d: number;
+  forecast_30d: number;
+  lower_30d: number;
+  upper_30d: number;
+  daily_forecast?: ForecastDailyPoint[];
+}
+
+export interface ForecastChartRow {
+  date: string;
+  actual: number | null;
+  predicted: number | null;
+  lower: number | null;
+  upper: number | null;
+}
+
+export interface AssistantRecord {
+  [key: string]: string | number | boolean | null | undefined;
+}
+
 export interface RedistributionItem {
   id?: number;
   run_id: string;
@@ -124,8 +290,8 @@ export interface RedistributionItem {
   transport_cost: number;
   net_benefit_score: number;
   explanation_text: string;
-  counterfactual?: any;
-  counterfactual_json?: any;
+  counterfactual?: CounterfactualSummary;
+  counterfactual_json?: CounterfactualSummary;
   status?: string;
   created_at?: string;
 }

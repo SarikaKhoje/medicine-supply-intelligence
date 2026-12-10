@@ -41,10 +41,12 @@ class Settings(BaseSettings):
 
     @property
     def cors_origins_list(self) -> List[str]:
+        """Parse comma-separated CORS_ORIGINS into a clean origin list."""
         return [origin.strip() for origin in self.CORS_ORIGINS.split(",") if origin.strip()]
 
     @property
     def normalized_database_url(self) -> str:
+        """Normalize postgres:// / postgresql:// URIs to use the psycopg2 driver."""
         url = self.DATABASE_URL
         if url.startswith("postgres://"):
             url = url.replace("postgres://", "postgresql+psycopg2://", 1)
@@ -54,11 +56,13 @@ class Settings(BaseSettings):
 
     @property
     def artifacts_path(self) -> Path:
+        """Return resolved model artifacts directory, creating it if absent."""
         path = Path(self.MODEL_ARTIFACTS_DIR)
         path.mkdir(parents=True, exist_ok=True)
         return path
 
     def validate_production_secrets(self) -> None:
+        """Fail fast if a weak or default JWT secret is configured in production."""
         default_dev = "medisync-dev-secret-key-change-in-production-9f8a7b6c5d4e3f2a"
         if self.ENVIRONMENT.lower() == "production":
             if self.JWT_SECRET_KEY == default_dev or "change-this" in self.JWT_SECRET_KEY or len(self.JWT_SECRET_KEY) < 32:
@@ -69,4 +73,5 @@ class Settings(BaseSettings):
 
 @lru_cache()
 def get_settings() -> Settings:
+    """Return cached application Settings singleton."""
     return Settings()

@@ -32,6 +32,7 @@ def run_redistribution_optimization(
     current_user: User = Depends(require_permission("manage_inventory")),
     db: Session = Depends(get_db),
 ):
+    """Run constrained MILP optimizer and persist proposed transfer recommendations."""
     live = compute_live_predictions(db)
     result = solve_redistribution_milp(
         db=db,
@@ -99,6 +100,7 @@ def list_redistribution_recommendations(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
+    """List facility-scoped redistribution recommendations and counterfactual impact."""
     scoped_facility_id = resolve_facility_scope(facility_id, current_user)
     facilities = {f.id: f for f in db.query(Facility).all()}
     medicines = {m.id: m for m in db.query(Medicine).all()}
@@ -150,6 +152,24 @@ def list_redistribution_recommendations(
     return {"recommendations": items, "total": len(items)}
 
 
+def _load_reviewable_recommendation(
+    db: Session, recommendation_id: int, current_user: User, action_verb: str
+) -> RedistributionRecommendation:
+    """Validate recommendation existence, facility authorization, and pending status."""
+    rec = db.query(RedistributionRecommendation).filter(RedistributionRecommendation.id == recommendation_id).first()
+    if not rec:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Redistribution recommendation not found.")
+    perms = current_user.role.permissions_json if current_user.role else {}
+    if not perms.get("cross_facility", False) and current_user.facility_id not in (
+        rec.source_facility_id,
+        rec.destination_facility_id,
+    ):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=f"Cannot {action_verb} transfer outside your facility.")
+    if rec.status != "proposed":
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=f"Recommendation already in '{rec.status}' state.")
+    return rec
+
+
 @router.post("/{recommendation_id}/approve")
 def approve_redistribution(
     recommendation_id: int,
@@ -158,17 +178,8 @@ def approve_redistribution(
     current_user: User = Depends(require_permission("approve_transfers")),
     db: Session = Depends(get_db),
 ):
-    rec = db.query(RedistributionRecommendation).filter(RedistributionRecommendation.id == recommendation_id).first()
-    if not rec:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Redistribution recommendation not found.")
-
-    perms = current_user.role.permissions_json if current_user.role else {}
-    if not perms.get("cross_facility", False):
-        if current_user.facility_id not in (rec.source_facility_id, rec.destination_facility_id):
-            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Cannot approve transfer outside your facility.")
-
-    if rec.status != "proposed":
-        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=f"Recommendation already in '{rec.status}' state.")
+    """Approve a pending transfer proposal and atomically transfer batch inventory."""
+    rec = _load_reviewable_recommendation(db, recommendation_id, current_user, "approve")
 
     src_inv = (
         db.query(Inventory)
@@ -268,17 +279,8 @@ def reject_redistribution(
     current_user: User = Depends(require_permission("approve_transfers")),
     db: Session = Depends(get_db),
 ):
-    rec = db.query(RedistributionRecommendation).filter(RedistributionRecommendation.id == recommendation_id).first()
-    if not rec:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Redistribution recommendation not found.")
-
-    perms = current_user.role.permissions_json if current_user.role else {}
-    if not perms.get("cross_facility", False):
-        if current_user.facility_id not in (rec.source_facility_id, rec.destination_facility_id):
-            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Cannot reject transfer outside your facility.")
-
-    if rec.status != "proposed":
-        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=f"Recommendation already in '{rec.status}' state.")
+    """Reject a pending redistribution proposal and record the reviewer decision."""
+    rec = _load_reviewable_recommendation(db, recommendation_id, current_user, "reject")
 
     rec.status = "rejected"
     proposal = db.query(TransferProposal).filter(TransferProposal.recommendation_id == rec.id).first()

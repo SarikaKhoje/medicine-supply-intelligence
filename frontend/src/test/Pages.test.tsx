@@ -14,11 +14,12 @@ import { ReportsPage } from "../pages/ReportsPage";
 import { UsersPage } from "../pages/UsersPage";
 import { LoginPage } from "../pages/LoginPage";
 import { api } from "../api/client";
+import { mockAxiosResponse } from "./mockResponse";
 
 describe("All Remaining Pages & Accessibility Controls", () => {
   it("renders ExpiryPage with FEFO summary and table caption", async () => {
-    const spy = vi.spyOn(api, "get").mockResolvedValueOnce({
-      data: {
+    const spy = vi.spyOn(api, "get").mockResolvedValueOnce(
+      mockAxiosResponse({
         summary: {
           within_7_days: 2,
           within_15_days: 5,
@@ -40,8 +41,8 @@ describe("All Remaining Pages & Accessibility Controls", () => {
             fefo_recommendation: "FEFO Priority 1",
           },
         ],
-      },
-    } as any);
+      })
+    );
 
     render(<ExpiryPage />);
     await waitFor(() => expect(screen.getByText("BCH-DEMO-MERO-EXP14")).toBeInTheDocument());
@@ -50,8 +51,8 @@ describe("All Remaining Pages & Accessibility Controls", () => {
   });
 
   it("renders FacilitiesPage with accessible chart role and comparison data", async () => {
-    const spy = vi.spyOn(api, "get").mockResolvedValueOnce({
-      data: {
+    const spy = vi.spyOn(api, "get").mockResolvedValueOnce(
+      mockAxiosResponse({
         facilities: [
           {
             id: 1,
@@ -65,8 +66,8 @@ describe("All Remaining Pages & Accessibility Controls", () => {
             risk_summary: { Critical: 4, High: 2, Low: 26 },
           },
         ],
-      },
-    } as any);
+      })
+    );
 
     render(
       <AuthProvider>
@@ -82,10 +83,10 @@ describe("All Remaining Pages & Accessibility Controls", () => {
 
   it("renders InventoryPage with accessible tabs and tabpanels", async () => {
     const spy = vi.spyOn(api, "get").mockImplementation((url: string) => {
-      if (url === "/api/inventory") return Promise.resolve({ data: { items: [], total_pages: 1 } } as any);
-      if (url === "/api/medicines") return Promise.resolve({ data: { medicines: [] } } as any);
-      if (url === "/api/inventory/movements") return Promise.resolve({ data: { movements: [] } } as any);
-      return Promise.resolve({ data: { facilities: [] } } as any);
+      if (url === "/api/inventory") return Promise.resolve(mockAxiosResponse({ items: [], total_pages: 1 }));
+      if (url === "/api/medicines") return Promise.resolve(mockAxiosResponse({ medicines: [] }));
+      if (url === "/api/inventory/movements") return Promise.resolve(mockAxiosResponse({ movements: [] }));
+      return Promise.resolve(mockAxiosResponse({ facilities: [] }));
     });
 
     render(
@@ -105,8 +106,8 @@ describe("All Remaining Pages & Accessibility Controls", () => {
   it("renders PredictionsPage with model metrics and accessible chart region", async () => {
     const spy = vi.spyOn(api, "get").mockImplementation((url: string) => {
       if (url === "/api/ai/model-metrics") {
-        return Promise.resolve({
-          data: {
+        return Promise.resolve(
+          mockAxiosResponse({
             models: [
               {
                 model_name: "demand_forecasting",
@@ -118,13 +119,13 @@ describe("All Remaining Pages & Accessibility Controls", () => {
                 metrics: { test_mae: 3.65, test_rmse: 5.53, test_wape: 0.198, baseline_test_mae: 4.24 },
               },
             ],
-          },
-        } as any);
+          })
+        );
       }
-      if (url === "/api/ai/stockout-predictions") return Promise.resolve({ data: { predictions: [] } } as any);
-      if (url === "/api/facilities") return Promise.resolve({ data: { facilities: [{ id: 1, name: "Metro Apex" }] } } as any);
-      if (url === "/api/medicines") return Promise.resolve({ data: { medicines: [{ id: 1, name: "Meropenem" }] } } as any);
-      return Promise.resolve({ data: { forecasts: [], historical_30d: [] } } as any);
+      if (url === "/api/ai/stockout-predictions") return Promise.resolve(mockAxiosResponse({ predictions: [] }));
+      if (url === "/api/facilities") return Promise.resolve(mockAxiosResponse({ facilities: [{ id: 1, name: "Metro Apex" }] }));
+      if (url === "/api/medicines") return Promise.resolve(mockAxiosResponse({ medicines: [{ id: 1, name: "Meropenem" }] }));
+      return Promise.resolve(mockAxiosResponse({ forecasts: [], historical_30d: [] }));
     });
 
     render(
@@ -140,12 +141,12 @@ describe("All Remaining Pages & Accessibility Controls", () => {
   });
 
   it("renders ProcurementPage, AssistantPage, and ReportsPage cleanly", async () => {
-    const getSpy = vi.spyOn(api, "get").mockResolvedValue({
-      data: { recommendations: [], total_estimated_cost: 0, purchase_orders: [], logs: [] },
-    } as any);
-    const postSpy = vi.spyOn(api, "post").mockResolvedValueOnce({
-      data: { answer: "Meropenem at Metro Apex has 1.9d cover.", intent: "stockout_alerts", grounded_source: "Live DB", supporting_records: [] },
-    } as any);
+    const getSpy = vi.spyOn(api, "get").mockResolvedValue(
+      mockAxiosResponse({ recommendations: [], total_estimated_cost: 0, purchase_orders: [], logs: [] })
+    );
+    const postSpy = vi.spyOn(api, "post").mockResolvedValueOnce(
+      mockAxiosResponse({ answer: "Meropenem at Metro Apex has 1.9d cover.", intent: "stockout_alerts", grounded_source: "Live DB", supporting_records: [] })
+    );
 
     render(
       <AuthProvider>
@@ -207,18 +208,18 @@ describe("All Remaining Pages & Accessibility Controls", () => {
   it("renders LoginPage Create Account tab and UsersPage management table", async () => {
     const spy = vi.spyOn(api, "get").mockImplementation((url: string) => {
       if (url === "/api/auth/registration-options") {
-        return Promise.resolve({ data: { facilities: [{ id: 1, code: "FAC-MUM-01", name: "Metro Apex", city: "Mumbai" }] } } as any);
+        return Promise.resolve(mockAxiosResponse({ facilities: [{ id: 1, code: "FAC-MUM-01", name: "Metro Apex", city: "Mumbai" }] }));
       }
       if (url === "/api/users") {
-        return Promise.resolve({
-          data: {
+        return Promise.resolve(
+          mockAxiosResponse({
             users: [
               { id: 1, full_name: "Dr. Aarav Mehta", email: "admin@medisync.ai", role: "System Administrator", facility_name: null, is_active: true },
             ],
-          },
-        } as any);
+          })
+        );
       }
-      return Promise.resolve({ data: { facilities: [{ id: 1, name: "Metro Apex" }] } } as any);
+      return Promise.resolve(mockAxiosResponse({ facilities: [{ id: 1, name: "Metro Apex" }] }));
     });
 
     render(

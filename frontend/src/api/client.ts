@@ -8,6 +8,20 @@ export function setInMemoryAuthToken(token: string | null): void {
   inMemoryToken = token;
 }
 
+export function extractApiError(err: unknown, fallback: string): string {
+  if (typeof err === "object" && err !== null && "response" in err) {
+    const resp = (err as { response?: { data?: { detail?: string } } }).response;
+    if (!resp) {
+      return "Unable to reach the backend API (CORS origin mismatch or server waking up). Please retry in a few seconds.";
+    }
+    return resp.data?.detail || fallback;
+  }
+  if (axios.isAxiosError(err) && !err.response) {
+    return "Unable to reach the backend API (CORS origin mismatch or server waking up). Please retry in a few seconds.";
+  }
+  return err instanceof Error && err.message ? err.message : fallback;
+}
+
 export const api = axios.create({
   baseURL: API_BASE_URL,
   timeout: 65000,

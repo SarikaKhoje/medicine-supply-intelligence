@@ -1,6 +1,7 @@
 import React from "react";
+import { StockMovementItem } from "../../types";
 
-export const InventoryMovementsTab: React.FC<{ movements: any[] }> = ({ movements }) => (
+export const InventoryMovementsTab: React.FC<{ movements: StockMovementItem[] }> = ({ movements }) => (
   <div id="panel-movements" role="tabpanel" aria-labelledby="tab-movements" className="card-panel p-5 overflow-x-auto">
     <table className="w-full text-left text-xs">
       <caption className="sr-only">Audit log of medicine stock receipts, transfers, and adjustments</caption>

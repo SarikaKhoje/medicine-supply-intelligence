@@ -1,6 +1,7 @@
 import React from "react";
+import { MedicineItem } from "../../types";
 
-export const InventoryCatalogueTab: React.FC<{ medicines: any[] }> = ({ medicines }) => (
+export const InventoryCatalogueTab: React.FC<{ medicines: MedicineItem[] }> = ({ medicines }) => (
   <div id="panel-catalogue" role="tabpanel" aria-labelledby="tab-catalogue" className="card-panel p-5 overflow-x-auto">
     <table className="w-full text-left text-xs">
       <caption className="sr-only">Medicine catalogue with unit cost, storage requirements, and primary suppliers</caption>

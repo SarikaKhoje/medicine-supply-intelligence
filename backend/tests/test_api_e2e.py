@@ -167,3 +167,22 @@ def test_additional_routes_optimize_reject_procure_audit_and_explanations(client
     # Inventory expiring filter & movements check
     assert client.get("/api/inventory?expiring_within_days=30", headers=headers).status_code == 200
     assert client.get("/api/inventory/movements?limit=10", headers=headers).status_code == 200
+
+
+def test_exports_history_and_catalogue_endpoints(client):
+    """Verify CSV/PDF exports and catalogue/history endpoints execute end-to-end."""
+    token = login_token(client, "admin@medisync.ai", "Admin@1234")
+    headers = {"Authorization": f"Bearer {token}"}
+    for rep_type in ("stockout", "inventory", "expiry", "procurement"):
+        csv_res = client.get(f"/api/reports/export/csv?report_type={rep_type}", headers=headers)
+        assert csv_res.status_code == 200
+        assert "text/csv" in csv_res.headers["content-type"]
+
+    pdf_res = client.get("/api/reports/export/pdf", headers=headers)
+    assert pdf_res.status_code == 200
+    assert pdf_res.content.startswith(b"%PDF")
+
+    assert client.get("/api/suppliers", headers=headers).status_code == 200
+    assert client.get("/api/ai/prediction-history?limit=10", headers=headers).status_code == 200
+    assert client.get("/api/simulations/history?limit=10", headers=headers).status_code == 200
+    assert client.get("/api/procurement/purchase-orders", headers=headers).status_code == 200

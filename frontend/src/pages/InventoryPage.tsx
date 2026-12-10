@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from "react";
 import { Plus } from "lucide-react";
-import { api } from "../api/client";
+import { api, extractApiError } from "../api/client";
 import { useAuth } from "../context/AuthContext";
+import { FacilitySummary, InventoryBatchItem, MedicineItem, StockMovementItem } from "../types";
 import { InventoryBatchesTab } from "../components/inventory/InventoryBatchesTab";
 import { InventoryCatalogueTab } from "../components/inventory/InventoryCatalogueTab";
 import { InventoryMovementsTab } from "../components/inventory/InventoryMovementsTab";
@@ -10,10 +11,10 @@ import { StockAdjustmentModal } from "../components/inventory/StockAdjustmentMod
 export const InventoryPage: React.FC = () => {
   const { user } = useAuth();
   const [tab, setTab] = useState<"batches" | "catalogue" | "movements">("batches");
-  const [items, setItems] = useState<any[]>([]);
-  const [medicines, setMedicines] = useState<any[]>([]);
-  const [movements, setMovements] = useState<any[]>([]);
-  const [facilities, setFacilities] = useState<any[]>([]);
+  const [items, setItems] = useState<InventoryBatchItem[]>([]);
+  const [medicines, setMedicines] = useState<MedicineItem[]>([]);
+  const [movements, setMovements] = useState<StockMovementItem[]>([]);
+  const [facilities, setFacilities] = useState<FacilitySummary[]>([]);
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState("");
   const [page, setPage] = useState(1);
@@ -80,8 +81,8 @@ export const InventoryPage: React.FC = () => {
       setMsg("Stock movement recorded and batch balance updated.");
       loadInventory(page);
       api.get("/api/inventory/movements").then((r) => setMovements(r.data.movements));
-    } catch (err: any) {
-      setMsg(err.response?.data?.detail || "Failed to update inventory.");
+    } catch (err: unknown) {
+      setMsg(extractApiError(err, "Failed to update inventory."));
     }
   };
 

@@ -8,8 +8,9 @@ import { ShapModal } from "../components/ShapModal";
 import { DashboardPage } from "../pages/DashboardPage";
 import { RedistributionPage } from "../pages/RedistributionPage";
 import { SimulatorPage } from "../pages/SimulatorPage";
-import { api } from "../api/client";
+import { api, extractApiError } from "../api/client";
 import { StockoutPrediction } from "../types";
+import { mockAxiosResponse } from "./mockResponse";
 
 describe("MediSync AI Frontend Components & Accessibility", () => {
   it("renders LoginPage with accessible htmlFor label bindings and quick-fill demo accounts", () => {
@@ -116,8 +117,8 @@ describe("MediSync AI Frontend Components & Accessibility", () => {
   });
 
   it("renders DashboardPage with mocked API data and accessible table column scopes", async () => {
-    const spy = vi.spyOn(api, "get").mockResolvedValueOnce({
-      data: {
+    const spy = vi.spyOn(api, "get").mockResolvedValueOnce(
+      mockAxiosResponse({
         kpis: {
           total_facilities: 6,
           total_medicines: 32,
@@ -151,8 +152,8 @@ describe("MediSync AI Frontend Components & Accessibility", () => {
         top_stockout_alerts: [],
         top_expiry_alerts: [],
         top_redistribution_proposals: [],
-      },
-    } as any);
+      })
+    );
 
     render(
       <MemoryRouter>
@@ -169,9 +170,9 @@ describe("MediSync AI Frontend Components & Accessibility", () => {
   });
 
   it("renders RedistributionPage filter tabs with ARIA roles", async () => {
-    const spy = vi.spyOn(api, "get").mockResolvedValueOnce({
-      data: { recommendations: [], total: 0 },
-    } as any);
+    const spy = vi.spyOn(api, "get").mockResolvedValueOnce(
+      mockAxiosResponse({ recommendations: [], total: 0 })
+    );
 
     render(
       <AuthProvider>
@@ -189,9 +190,9 @@ describe("MediSync AI Frontend Components & Accessibility", () => {
   });
 
   it("renders SimulatorPage with labeled sliders and preset triggers", async () => {
-    const spy = vi.spyOn(api, "get").mockResolvedValueOnce({
-      data: { simulations: [] },
-    } as any);
+    const spy = vi.spyOn(api, "get").mockResolvedValueOnce(
+      mockAxiosResponse({ simulations: [] })
+    );
 
     render(
       <MemoryRouter>
@@ -206,5 +207,10 @@ describe("MediSync AI Frontend Components & Accessibility", () => {
     fireEvent.click(screen.getByText("+100% Severe Crisis"));
     expect((screen.getByLabelText(/Scenario Name/i) as HTMLInputElement).value).toBe("+100% Mass Casualty Crisis");
     spy.mockRestore();
+  });
+
+  it("extracts typed API errors cleanly for network and HTTP failures", () => {
+    expect(extractApiError(new Error("Custom error"), "Fallback")).toBe("Custom error");
+    expect(extractApiError("unknown", "Fallback")).toBe("Fallback");
   });
 });

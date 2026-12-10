@@ -4,9 +4,10 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { Building2, Plus, X } from "lucide-react";
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { api } from "../api/client";
+import { api, extractApiError } from "../api/client";
 import { useAuth } from "../context/AuthContext";
 import { useAccessibleModal } from "../hooks/useAccessibleModal";
+import { FacilityDetailResponse, FacilitySummary } from "../types";
 import { RiskBadge } from "../components/RiskBadge";
 
 const facSchema = z.object({
@@ -25,8 +26,8 @@ type FacFormValues = z.infer<typeof facSchema>;
 
 export const FacilitiesPage: React.FC = () => {
   const { user } = useAuth();
-  const [facilities, setFacilities] = useState<any[]>([]);
-  const [selectedDetail, setSelectedDetail] = useState<any | null>(null);
+  const [facilities, setFacilities] = useState<FacilitySummary[]>([]);
+  const [selectedDetail, setSelectedDetail] = useState<FacilityDetailResponse | null>(null);
   const [showModal, setShowModal] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const modalRef = useRef<HTMLDivElement>(null);
@@ -72,8 +73,8 @@ export const FacilitiesPage: React.FC = () => {
       reset();
       setShowModal(false);
       await loadFacilities();
-    } catch (err: any) {
-      setError(err.response?.data?.detail || "Unable to create facility.");
+    } catch (err: unknown) {
+      setError(extractApiError(err, "Unable to create facility."));
     }
   };
 
@@ -196,7 +197,7 @@ export const FacilitiesPage: React.FC = () => {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {selectedDetail.stockout_risks.slice(0, 12).map((r: any) => (
+                {selectedDetail.stockout_risks.slice(0, 12).map((r) => (
                   <tr key={r.medicine_id}>
                     <td className="py-2 font-medium text-navy-900">{r.medicine_name}</td>
                     <td className="py-2">{r.current_stock}</td>

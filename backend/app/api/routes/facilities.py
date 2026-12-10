@@ -21,6 +21,7 @@ def list_facilities(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
+    """List authorized facilities with total stock, batch count, and live risk summaries."""
     perms = current_user.role.permissions_json if current_user.role else {}
     q = db.query(Facility)
     if not perms.get("cross_facility", False):
@@ -103,6 +104,7 @@ def create_facility(
     current_user: User = Depends(require_permission("manage_facilities")),
     db: Session = Depends(get_db),
 ):
+    """Register a new healthcare facility (System Administrators only)."""
     perms = current_user.role.permissions_json if current_user.role else {}
     if not perms.get("cross_facility", False):
         raise HTTPException(
@@ -137,6 +139,7 @@ def get_facility(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
+    """Return facility metadata, batch inventory, and live stockout risk profile."""
     scoped_id = resolve_facility_scope(facility_id, current_user)
     fac = db.query(Facility).filter(Facility.id == (scoped_id or facility_id)).first()
     if not fac:
@@ -192,6 +195,7 @@ def update_facility(
     current_user: User = Depends(require_permission("manage_facilities")),
     db: Session = Depends(get_db),
 ):
+    """Update editable facility metadata and log the change."""
     scoped_id = resolve_facility_scope(facility_id, current_user)
     fac = db.query(Facility).filter(Facility.id == (scoped_id or facility_id)).first()
     if not fac:

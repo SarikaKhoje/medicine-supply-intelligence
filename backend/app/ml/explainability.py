@@ -24,6 +24,7 @@ FEATURE_HUMAN_LABELS = {
 
 
 def build_tree_explainer(model: Any) -> shap.TreeExplainer:
+    """Initialize a SHAP TreeExplainer instance for tree-based sklearn ensembles."""
     return shap.TreeExplainer(model)
 
 

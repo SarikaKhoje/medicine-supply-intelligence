@@ -43,6 +43,7 @@ def _background_bootstrap() -> None:
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
+    """Validate production secrets, initialize schema, and start background ML bootstrap."""
     settings.validate_production_secrets()
     Base.metadata.create_all(bind=engine)
     # Run seeding + ML artifact check asynchronously so free-tier PaaS port checks pass immediately
@@ -76,6 +77,7 @@ app.add_middleware(
 
 @app.middleware("http")
 async def add_security_headers(request: Request, call_next):
+    """Attach HTTP security, CSP, HSTS, and cache-control response headers."""
     response = await call_next(request)
     response.headers["X-Content-Type-Options"] = "nosniff"
     response.headers["X-Frame-Options"] = "DENY"
@@ -94,6 +96,7 @@ async def add_security_headers(request: Request, call_next):
 
 @app.exception_handler(Exception)
 async def global_exception_handler(_request: Request, exc: Exception):
+    """Handle uncaught exceptions without leaking internal stack traces."""
     logger.exception("Unhandled server error: %s", exc)
     return JSONResponse(
         status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
@@ -103,6 +106,7 @@ async def global_exception_handler(_request: Request, exc: Exception):
 
 @app.get("/health", tags=["System"])
 def health_check():
+    """Verify API liveness and SQL database connectivity."""
     db_ok = False
     db = SessionLocal()
     try:

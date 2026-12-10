@@ -15,6 +15,7 @@ _PREDICTION_CACHE_TTL_SECONDS = 60.0
 
 
 def clear_model_cache() -> None:
+    """Clear in-memory ML model bundles, prediction cache, and dashboard cache."""
     with _CACHE_LOCK:
         _MODEL_CACHE.clear()
         _PREDICTION_CACHE.clear()
@@ -29,6 +30,7 @@ def invalidate_prediction_cache() -> None:
 
 
 def get_cached_dashboard(scope_id: Optional[int]) -> Optional[Dict[str, Any]]:
+    """Return cached dashboard summary if within TTL, else None."""
     now = time.monotonic()
     with _CACHE_LOCK:
         cached = _DASHBOARD_CACHE.get(scope_id)
@@ -38,11 +40,13 @@ def get_cached_dashboard(scope_id: Optional[int]) -> Optional[Dict[str, Any]]:
 
 
 def set_cached_dashboard(scope_id: Optional[int], value: Dict[str, Any]) -> None:
+    """Store computed dashboard payload in TTL cache."""
     with _CACHE_LOCK:
         _DASHBOARD_CACHE[scope_id] = (time.monotonic(), value)
 
 
 def get_cached_prediction(cache_key: Tuple[Any, ...]) -> Optional[Dict[str, Any]]:
+    """Return cached live ML inference payload if within TTL, else None."""
     now = time.monotonic()
     with _CACHE_LOCK:
         cached = _PREDICTION_CACHE.get(cache_key)
@@ -52,11 +56,13 @@ def get_cached_prediction(cache_key: Tuple[Any, ...]) -> Optional[Dict[str, Any]
 
 
 def set_cached_prediction(cache_key: Tuple[Any, ...], value: Dict[str, Any]) -> None:
+    """Store live ML inference payload in TTL cache."""
     with _CACHE_LOCK:
         _PREDICTION_CACHE[cache_key] = (time.monotonic(), value)
 
 
 def load_model_bundles(artifacts_dir: Path) -> Tuple[Dict[str, Any], Dict[str, Any]]:
+    """Load and cache trained demand and stockout joblib bundles plus SHAP TreeExplainer."""
     demand_path = artifacts_dir / "demand_forecast_bundle.joblib"
     stockout_path = artifacts_dir / "stockout_classifier_bundle.joblib"
 

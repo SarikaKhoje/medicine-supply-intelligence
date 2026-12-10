@@ -15,6 +15,7 @@ bearer_scheme = HTTPBearer(auto_error=False)
 
 
 def enforce_rate_limit(request: Request) -> None:
+    """Enforce per-IP sliding window rate limit across API requests."""
     settings = get_settings()
     ip = get_client_ip(request)
     rate_limiter.check(f"api:{ip}", limit=settings.RATE_LIMIT_REQUESTS_PER_MINUTE, window_seconds=60)
@@ -25,6 +26,7 @@ def get_current_user(
     credentials: Optional[HTTPAuthorizationCredentials] = Depends(bearer_scheme),
     db: Session = Depends(get_db),
 ) -> User:
+    """Authenticate Bearer or HttpOnly cookie JWT and verify active, unrevoked user state."""
     raw_token: Optional[str] = None
     if credentials and credentials.scheme.lower() == "bearer":
         raw_token = credentials.credentials
@@ -78,6 +80,7 @@ def get_current_user(
 
 
 def require_permission(permission_key: str):
+    """Dependency factory enforcing RBAC role permission flags."""
     def _checker(user: User = Depends(get_current_user)) -> User:
         perms = user.role.permissions_json if user.role else {}
         if not perms.get(permission_key, False):

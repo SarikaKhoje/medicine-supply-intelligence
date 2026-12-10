@@ -1,15 +1,15 @@
 import React, { useEffect, useState } from "react";
 import { CheckCircle2, ShoppingCart } from "lucide-react";
-import { api } from "../api/client";
+import { api, extractApiError } from "../api/client";
 import { useAuth } from "../context/AuthContext";
-import { ProcurementItem } from "../types";
+import { ProcurementItem, PurchaseOrderItem } from "../types";
 import { RiskBadge } from "../components/RiskBadge";
 
 export const ProcurementPage: React.FC = () => {
   const { user } = useAuth();
   const [tab, setTab] = useState<"recs" | "pos">("recs");
   const [recs, setRecs] = useState<ProcurementItem[]>([]);
-  const [pos, setPos] = useState<any[]>([]);
+  const [pos, setPos] = useState<PurchaseOrderItem[]>([]);
   const [totalCost, setTotalCost] = useState(0);
   const [msg, setMsg] = useState<string | null>(null);
 
@@ -33,8 +33,8 @@ export const ProcurementPage: React.FC = () => {
       const res = await api.post(`/api/procurement/${id}/approve`);
       setMsg(`Purchase Order ${res.data.po_number} issued (ETA ${res.data.expected_delivery_date}).`);
       await loadAll();
-    } catch (err: any) {
-      setMsg(err.response?.data?.detail || "Failed to approve procurement recommendation.");
+    } catch (err: unknown) {
+      setMsg(extractApiError(err, "Failed to approve procurement recommendation."));
     }
   };
 

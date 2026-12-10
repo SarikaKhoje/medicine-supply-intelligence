@@ -18,7 +18,7 @@ services:
           name: medisync-ai-db
           property: connectionString
       - key: CORS_ORIGINS
-        value: https://frontend-iota-beige-h099bwq6yw.vercel.app
+        value: https://medicine-supply-intelligence-orcin.vercel.app
       - key: RANDOM_SEED
         value: "42"
 

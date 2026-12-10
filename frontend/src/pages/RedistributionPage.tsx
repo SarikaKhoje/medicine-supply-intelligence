@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { ArrowLeftRight, Check, Play, X } from "lucide-react";
-import { api } from "../api/client";
+import { api, extractApiError } from "../api/client";
 import { useAuth } from "../context/AuthContext";
 import { RedistributionItem } from "../types";
 import { RiskBadge } from "../components/RiskBadge";
@@ -43,8 +43,8 @@ export const RedistributionPage: React.FC = () => {
       });
       setBanner(`Transfer proposal #${id} ${action === "approve" ? "approved and inventory updated" : "rejected"}.`);
       await loadData();
-    } catch (err: any) {
-      setBanner(err.response?.data?.detail || `Failed to ${action} transfer.`);
+    } catch (err: unknown) {
+      setBanner(extractApiError(err, `Failed to ${action} transfer.`));
     }
   };
 

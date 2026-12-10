@@ -30,6 +30,7 @@ def list_procurement_recommendations(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
+    """List facility-scoped procurement recommendations ordered by risk and cost."""
     scoped_facility_id = resolve_facility_scope(facility_id, current_user)
     facilities = {f.id: f for f in db.query(Facility).all()}
     medicines = {m.id: m for m in db.query(Medicine).all()}
@@ -88,6 +89,7 @@ def approve_procurement(
     current_user: User = Depends(require_permission("approve_procurement")),
     db: Session = Depends(get_db),
 ):
+    """Convert an approved procurement recommendation into a live purchase order and shipment."""
     pr = db.query(ProcurementRecommendation).filter(ProcurementRecommendation.id == recommendation_id).first()
     if not pr:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Procurement recommendation not found.")
@@ -162,6 +164,7 @@ def list_purchase_orders(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
+    """List facility-scoped purchase orders with supplier and delivery status."""
     scoped_facility_id = resolve_facility_scope(facility_id, current_user)
     facilities = {f.id: f for f in db.query(Facility).all()}
     medicines = {m.id: m for m in db.query(Medicine).all()}

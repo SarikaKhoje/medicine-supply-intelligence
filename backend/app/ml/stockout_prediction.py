@@ -143,6 +143,7 @@ def train_stockout_models(
     artifacts_dir: Path,
     seed: int = 42,
 ) -> StockoutTrainingResult:
+    """Train balanced RandomForest and HistGradientBoosting classifiers with recall-tuned thresholding."""
     df = build_stockout_training_dataframe(db)
     if df.empty:
         raise ValueError("No trajectory data available for stockout training.")

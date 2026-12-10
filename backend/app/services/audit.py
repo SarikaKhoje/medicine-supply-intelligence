@@ -15,6 +15,7 @@ def log_audit_event(
     ip_address: Optional[str] = None,
     details: Optional[Dict[str, Any]] = None,
 ) -> None:
+    """Persist an immutable compliance audit log entry."""
     entry = AuditLog(
         user_id=user.id if user else None,
         user_email=user.email if user else None,

@@ -21,6 +21,7 @@ from app.db.base import Base
 
 
 def utcnow() -> datetime:
+    """Return current UTC timestamp for SQLAlchemy column defaults."""
     return datetime.now(timezone.utc)
 
 
