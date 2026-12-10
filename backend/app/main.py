@@ -1,4 +1,5 @@
 from contextlib import asynccontextmanager
+import threading
 
 from fastapi import Depends, FastAPI, Request, status
 from fastapi.middleware.cors import CORSMiddleware
@@ -28,10 +29,7 @@ from app.ml.synthetic_data import seed_database
 settings = get_settings()
 
 
-@asynccontextmanager
-async def lifespan(_app: FastAPI):
-    settings.validate_production_secrets()
-    Base.metadata.create_all(bind=engine)
+def _background_bootstrap() -> None:
     db = SessionLocal()
     try:
         seed_database(db, seed=settings.RANDOM_SEED)
@@ -41,6 +39,14 @@ async def lifespan(_app: FastAPI):
         logger.exception("Startup initialization error: %s", exc)
     finally:
         db.close()
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    settings.validate_production_secrets()
+    Base.metadata.create_all(bind=engine)
+    # Run seeding + ML artifact check asynchronously so free-tier PaaS port checks pass immediately
+    threading.Thread(target=_background_bootstrap, daemon=True).start()
     yield
 
 

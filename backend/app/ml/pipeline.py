@@ -1,4 +1,6 @@
 from datetime import date, datetime, timezone
+import gc
+import threading
 from typing import Any, Dict, List, Optional, Tuple
 
 import numpy as np
@@ -35,7 +37,9 @@ def train_and_register_all_models(db: Session) -> Dict[str, Any]:
     clear_model_cache()
 
     demand_res = train_demand_forecasting_models(db, artifacts_dir, seed=settings.RANDOM_SEED)
+    gc.collect()
     stockout_res = train_stockout_models(db, artifacts_dir, seed=settings.RANDOM_SEED)
+    gc.collect()
 
     db.query(ModelVersion).update({ModelVersion.is_active: False})
 
@@ -105,13 +109,17 @@ def train_and_register_all_models(db: Session) -> Dict[str, Any]:
     }
 
 
+_TRAIN_LOCK = threading.Lock()
+
+
 def ensure_models_ready(db: Session) -> None:
     settings = get_settings()
     demand_path = settings.artifacts_path / "demand_forecast_bundle.joblib"
     stockout_path = settings.artifacts_path / "stockout_classifier_bundle.joblib"
-    has_mv = db.query(ModelVersion).filter(ModelVersion.is_active == True).count() >= 2
-    if not demand_path.exists() or not stockout_path.exists() or not has_mv:
-        train_and_register_all_models(db)
+    with _TRAIN_LOCK:
+        has_mv = db.query(ModelVersion).filter(ModelVersion.is_active == True).count() >= 2
+        if not demand_path.exists() or not stockout_path.exists() or not has_mv:
+            train_and_register_all_models(db)
 
 
 def compute_live_predictions(

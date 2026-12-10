@@ -195,12 +195,12 @@ def train_demand_forecasting_models(
     gbr_val_pred = np.clip(gbr.predict(X_val), 0, None)
     gbr_test_pred = np.clip(gbr.predict(X_test), 0, None)
 
-    # 4. Random Forest Regressor
+    # 4. Random Forest Regressor (n_jobs=1 to stay safely within 512MB free-tier containers)
     rfr = RandomForestRegressor(
-        n_estimators=120,
+        n_estimators=100,
         max_depth=12,
         min_samples_leaf=4,
-        n_jobs=-1,
+        n_jobs=1,
         random_state=seed,
     )
     rfr.fit(X_train, y_train)

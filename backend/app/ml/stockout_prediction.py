@@ -160,11 +160,11 @@ def train_stockout_models(
     y_test = test_df["target_stockout_7d"].to_numpy(dtype=int)
 
     rf = RandomForestClassifier(
-        n_estimators=150,
+        n_estimators=120,
         max_depth=10,
         min_samples_leaf=5,
         class_weight="balanced",
-        n_jobs=-1,
+        n_jobs=1,
         random_state=seed,
     )
     rf.fit(X_train, y_train)
