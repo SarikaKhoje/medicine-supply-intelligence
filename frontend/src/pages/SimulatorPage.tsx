@@ -253,7 +253,7 @@ export const SimulatorPage: React.FC = () => {
 
           <div className="grid lg:grid-cols-2 gap-6">
             <div className="card-panel p-5">
-              <h3 className="text-sm font-bold text-navy-900 mb-4">Original vs Crisis Scenario Comparison</h3>
+              <h2 className="text-sm font-bold text-navy-900 mb-4">Original vs Crisis Scenario Comparison</h2>
               <div role="img" aria-label="Grouped bar chart comparing baseline vs crisis scenario alerts, transfers, and resilience score" className="h-64">
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={chartData}>
@@ -270,7 +270,7 @@ export const SimulatorPage: React.FC = () => {
             </div>
 
             <div className="card-panel p-5 space-y-4">
-              <h3 className="text-sm font-bold text-navy-900">Counterfactual Decision Intelligence</h3>
+              <h2 className="text-sm font-bold text-navy-900">Counterfactual Decision Intelligence</h2>
               <p className="text-xs text-slate-500">{result.counterfactual.impact_basis}</p>
               <div className="grid grid-cols-2 gap-4 text-xs">
                 <div className="p-4 rounded-xl bg-rose-50 border border-rose-200">
@@ -293,7 +293,7 @@ export const SimulatorPage: React.FC = () => {
 
       {history.length > 0 && (
         <div className="card-panel p-5">
-          <h3 className="text-sm font-bold text-navy-900 mb-3">Recent Simulation Runs</h3>
+          <h2 className="text-sm font-bold text-navy-900 mb-3">Recent Simulation Runs</h2>
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
               <caption className="sr-only">History of executed crisis simulation scenarios</caption>

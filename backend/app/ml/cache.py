@@ -9,6 +9,7 @@ from app.ml.explainability import build_tree_explainer
 
 _MODEL_CACHE: Dict[str, Any] = {}
 _PREDICTION_CACHE: Dict[Tuple[Any, ...], Tuple[float, Dict[str, Any]]] = {}
+_DASHBOARD_CACHE: Dict[Optional[int], Tuple[float, Dict[str, Any]]] = {}
 _CACHE_LOCK = threading.Lock()
 _PREDICTION_CACHE_TTL_SECONDS = 60.0
 
@@ -17,12 +18,28 @@ def clear_model_cache() -> None:
     with _CACHE_LOCK:
         _MODEL_CACHE.clear()
         _PREDICTION_CACHE.clear()
+        _DASHBOARD_CACHE.clear()
 
 
 def invalidate_prediction_cache() -> None:
-    """Clear cached inference snapshots after inventory, facility, transfer, or model mutations."""
+    """Clear cached inference & dashboard snapshots after inventory, facility, transfer, or model mutations."""
     with _CACHE_LOCK:
         _PREDICTION_CACHE.clear()
+        _DASHBOARD_CACHE.clear()
+
+
+def get_cached_dashboard(scope_id: Optional[int]) -> Optional[Dict[str, Any]]:
+    now = time.monotonic()
+    with _CACHE_LOCK:
+        cached = _DASHBOARD_CACHE.get(scope_id)
+        if cached and (now - cached[0]) < _PREDICTION_CACHE_TTL_SECONDS:
+            return cached[1]
+    return None
+
+
+def set_cached_dashboard(scope_id: Optional[int], value: Dict[str, Any]) -> None:
+    with _CACHE_LOCK:
+        _DASHBOARD_CACHE[scope_id] = (time.monotonic(), value)
 
 
 def get_cached_prediction(cache_key: Tuple[Any, ...]) -> Optional[Dict[str, Any]]:

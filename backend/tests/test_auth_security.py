@@ -72,6 +72,11 @@ def test_facility_level_isolation_enforced(client):
     own = client.get("/api/facilities/1", headers=headers)
     assert own.status_code == 200
 
+    # Non-admin /api/facilities only lists assigned facility
+    fac_list = client.get("/api/facilities", headers=headers).json()["facilities"]
+    assert len(fac_list) == 1
+    assert fac_list[0]["id"] == 1
+
     # Other facility (id=2 Pune) must be blocked with 403
     other_fac = client.get("/api/facilities/2", headers=headers)
     assert other_fac.status_code == 403

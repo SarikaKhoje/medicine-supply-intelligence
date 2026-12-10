@@ -70,6 +70,7 @@ export const AssistantPage: React.FC = () => {
         {SAMPLE_QUESTIONS.map((sq) => (
           <button
             key={sq}
+            type="button"
             onClick={() => ask(sq)}
             className="text-xs px-3 py-1.5 rounded-full bg-white border border-slate-200 hover:border-teal-500 hover:bg-teal-50/40 text-navy-900 transition-colors"
           >

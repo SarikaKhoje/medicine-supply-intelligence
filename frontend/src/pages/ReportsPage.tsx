@@ -52,6 +52,7 @@ export const ReportsPage: React.FC = () => {
           return (
             <button
               key={item.file}
+              type="button"
               onClick={() => downloadFile(item.ep, item.file)}
               disabled={downloading === item.file}
               className="card-panel p-4 text-left hover:border-teal-500 transition-colors flex flex-col justify-between gap-3"

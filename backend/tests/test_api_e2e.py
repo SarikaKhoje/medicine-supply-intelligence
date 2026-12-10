@@ -156,3 +156,14 @@ def test_additional_routes_optimize_reject_procure_audit_and_explanations(client
         r = client.post("/api/assistant/query", headers=headers, json={"question": q})
         assert r.status_code == 200
         assert len(r.json()["answer"]) > 15
+
+    # CSV Formula Injection (CWE-1236) neutralization check
+    from app.api.routes.reports import _safe_csv_cell
+
+    assert _safe_csv_cell("=CMD('calc')") == "'=CMD('calc')"
+    assert _safe_csv_cell("+1+1") == "'+1+1"
+    assert _safe_csv_cell("Metro Apex") == "Metro Apex"
+
+    # Inventory expiring filter & movements check
+    assert client.get("/api/inventory?expiring_within_days=30", headers=headers).status_code == 200
+    assert client.get("/api/inventory/movements?limit=10", headers=headers).status_code == 200

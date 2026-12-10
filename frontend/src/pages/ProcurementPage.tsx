@@ -132,6 +132,7 @@ export const ProcurementPage: React.FC = () => {
                   <td className="py-2.5 text-right">
                     {r.status === "recommended" && canApprove ? (
                       <button
+                        type="button"
                         onClick={() => approvePO(r.id)}
                         className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-navy-900 hover:bg-navy-800 text-white font-semibold"
                       >

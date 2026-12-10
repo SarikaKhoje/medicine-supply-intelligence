@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user, resolve_facility_scope
 from app.db.session import get_db
+from app.ml.cache import get_cached_dashboard, set_cached_dashboard
 from app.ml.expiry_intelligence import analyze_expiry_risks
 from app.ml.pipeline import compute_live_predictions
 from app.ml.redistribution_optimizer import solve_redistribution_milp
@@ -31,6 +32,17 @@ from app.models.domain import (
 router = APIRouter(prefix="/api/reports", tags=["Reports & Analytics"])
 
 
+def _safe_csv_cell(value: object) -> object:
+    """Neutralize CSV formula injection (CWE-1236) on untrusted string fields."""
+    if isinstance(value, str) and value and value[0] in ("=", "+", "-", "@", "\t", "\r"):
+        return "'" + value
+    return value
+
+
+def _write_safe_row(writer: csv.writer, row: list) -> None:
+    writer.writerow([_safe_csv_cell(cell) for cell in row])
+
+
 @router.get("/dashboard")
 def get_dashboard_report(
     facility_id: Optional[int] = Query(default=None, gt=0),
@@ -38,6 +50,9 @@ def get_dashboard_report(
     db: Session = Depends(get_db),
 ):
     scoped_facility_id = resolve_facility_scope(facility_id, current_user)
+    cached = get_cached_dashboard(scoped_facility_id)
+    if cached is not None:
+        return cached
 
     fac_q = db.query(Facility).filter(Facility.is_active == True)
     if scoped_facility_id is not None:
@@ -109,7 +124,7 @@ def get_dashboard_report(
         "Low": sum(1 for p in preds if p["risk_category"] == "Low"),
     }
 
-    return {
+    payload = {
         "kpis": {
             "total_facilities": total_facilities,
             "total_medicines": total_medicines,
@@ -130,6 +145,8 @@ def get_dashboard_report(
         "top_expiry_alerts": expiry["batches"][:6],
         "top_redistribution_proposals": redist_live["recommendations"][:5],
     }
+    set_cached_dashboard(scoped_facility_id, payload)
+    return payload
 
 
 @router.get("/inventory")
@@ -221,28 +238,28 @@ def export_report_csv(
 
     if report_type == "stockout":
         live = compute_live_predictions(db, facility_id=scoped_facility_id)
-        writer.writerow(["Facility", "Medicine", "SKU", "Current Stock", "Avg Daily Demand", "Probability", "Risk Category", "Days to Stockout", "Expected 14d Shortage"])
+        _write_safe_row(writer, ["Facility", "Medicine", "SKU", "Current Stock", "Avg Daily Demand", "Probability", "Risk Category", "Days to Stockout", "Expected 14d Shortage"])
         for p in live["stockout_predictions"]:
-            writer.writerow([p["facility_name"], p["medicine_name"], p["medicine_sku"], p["current_stock"], p["avg_daily_consumption"], p["stockout_probability"], p["risk_category"], p["days_to_stockout"], p["expected_shortage_qty"]])
+            _write_safe_row(writer, [p["facility_name"], p["medicine_name"], p["medicine_sku"], p["current_stock"], p["avg_daily_consumption"], p["stockout_probability"], p["risk_category"], p["days_to_stockout"], p["expected_shortage_qty"]])
     elif report_type == "expiry":
         exp = analyze_expiry_risks(db, facility_id=scoped_facility_id)
-        writer.writerow(["Facility", "Medicine", "Batch", "Qty", "Expiry Date", "Remaining Days", "Bucket", "Expected Wastage Units", "Expected Wastage USD"])
+        _write_safe_row(writer, ["Facility", "Medicine", "Batch", "Qty", "Expiry Date", "Remaining Days", "Bucket", "Expected Wastage Units", "Expected Wastage USD"])
         for b in exp["batches"]:
-            writer.writerow([b["facility_name"], b["medicine_name"], b["batch_number"], b["quantity_on_hand"], b["expiry_date"], b["remaining_days"], b["expiry_bucket"], b["expected_wastage_units"], b["expected_wastage_value"]])
+            _write_safe_row(writer, [b["facility_name"], b["medicine_name"], b["batch_number"], b["quantity_on_hand"], b["expiry_date"], b["remaining_days"], b["expiry_bucket"], b["expected_wastage_units"], b["expected_wastage_value"]])
     elif report_type == "procurement":
         q = db.query(ProcurementRecommendation)
         if scoped_facility_id is not None:
             q = q.filter(ProcurementRecommendation.facility_id == scoped_facility_id)
         facs = {f.id: f.name for f in db.query(Facility).all()}
         meds = {m.id: m.name for m in db.query(Medicine).all()}
-        writer.writerow(["Facility", "Medicine", "Recommended Qty", "Priority", "Estimated Cost USD", "Suggested Date", "Status"])
+        _write_safe_row(writer, ["Facility", "Medicine", "Recommended Qty", "Priority", "Estimated Cost USD", "Suggested Date", "Status"])
         for r in q.all():
-            writer.writerow([facs.get(r.facility_id, ""), meds.get(r.medicine_id, ""), r.recommended_qty, r.priority, r.estimated_cost, r.suggested_order_date.isoformat(), r.status])
+            _write_safe_row(writer, [facs.get(r.facility_id, ""), meds.get(r.medicine_id, ""), r.recommended_qty, r.priority, r.estimated_cost, r.suggested_order_date.isoformat(), r.status])
     else:
         inv_rep = get_inventory_report(facility_id=scoped_facility_id, current_user=current_user, db=db)
-        writer.writerow(["Facility", "SKU", "Medicine", "Category", "Batch", "Expiry Date", "Qty On Hand", "Safety Stock"])
+        _write_safe_row(writer, ["Facility", "SKU", "Medicine", "Category", "Batch", "Expiry Date", "Qty On Hand", "Safety Stock"])
         for r in inv_rep["rows"]:
-            writer.writerow([r["facility_name"], r["sku"], r["medicine_name"], r["category"], r["batch_number"], r["expiry_date"], r["quantity_on_hand"], r["safety_stock"]])
+            _write_safe_row(writer, [r["facility_name"], r["sku"], r["medicine_name"], r["category"], r["batch_number"], r["expiry_date"], r["quantity_on_hand"], r["safety_stock"]])
 
     buf.seek(0)
     return StreamingResponse(

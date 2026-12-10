@@ -103,6 +103,7 @@ export const PredictionsPage: React.FC = () => {
         </div>
         {user?.permissions?.train_models && (
           <button
+            type="button"
             onClick={handleRetrain}
             disabled={training}
             className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-navy-900 hover:bg-navy-800 text-white text-xs font-semibold disabled:opacity-60"

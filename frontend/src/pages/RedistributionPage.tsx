@@ -63,6 +63,7 @@ export const RedistributionPage: React.FC = () => {
         </div>
         {canOptimize && (
           <button
+            type="button"
             onClick={handleOptimize}
             disabled={optimizing}
             className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-teal-600 hover:bg-teal-700 text-white text-xs font-semibold disabled:opacity-60"
@@ -129,16 +130,18 @@ export const RedistributionPage: React.FC = () => {
             {r.status === "proposed" && canApprove && r.id && (
               <div className="flex items-center gap-2 shrink-0">
                 <button
+                  type="button"
                   onClick={() => handleDecision(r.id!, "approve")}
                   className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold"
                 >
-                  <Check className="w-4 h-4" /> Approve
+                  <Check className="w-4 h-4" aria-hidden="true" /> Approve
                 </button>
                 <button
+                  type="button"
                   onClick={() => handleDecision(r.id!, "reject")}
                   className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-slate-300 hover:bg-slate-100 text-slate-700 text-xs font-semibold"
                 >
-                  <X className="w-4 h-4" /> Reject
+                  <X className="w-4 h-4" aria-hidden="true" /> Reject
                 </button>
               </div>
             )}

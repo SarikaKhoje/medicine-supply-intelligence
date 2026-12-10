@@ -32,6 +32,24 @@ describe("MediSync AI Frontend Components & Accessibility", () => {
     expect(emailInput.value).toBe("admin@medisync.ai");
   });
 
+  it("displays accessible role=alert error banner when LoginPage credentials fail", async () => {
+    const spy = vi.spyOn(api, "post").mockRejectedValueOnce({
+      response: { data: { detail: "Invalid email or password." } },
+    });
+    render(
+      <AuthProvider>
+        <MemoryRouter>
+          <LoginPage />
+        </MemoryRouter>
+      </AuthProvider>
+    );
+    fireEvent.change(screen.getByLabelText("Institutional Email"), { target: { value: "admin@medisync.ai" } });
+    fireEvent.change(screen.getByLabelText("Password"), { target: { value: "WrongPass123" } });
+    fireEvent.click(screen.getByRole("button", { name: /Sign In to MediSync AI/i }));
+    await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("Invalid email or password."));
+    spy.mockRestore();
+  });
+
   it("renders RiskBadge with expected clinical tier labels", () => {
     render(
       <div>
